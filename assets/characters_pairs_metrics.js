@@ -50,7 +50,7 @@
       for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
         const id=a*n+b;
         if(parents[a]===parents[b]||!score.children&&(a>=baseCount||b>=baseCount))continue;
-        if(!score.npc&&(!chars[a].playable||!chars[b].playable)||(input.excludeSchool||input.excludeClub)&&sameSchool[id]||input.excludeClub&&sameClub[id])continue;
+        if(!score.npc&&(!chars[a].playable||!chars[b].playable)||input.excludeSchool&&sameSchool[id]||input.excludeClub&&sameClub[id])continue;
         if(matched&&(input.match==='both'?!(matched.has(chars[a].id)&&matched.has(chars[b].id)):!matched.has(chars[a].id)&&!matched.has(chars[b].id)))continue;
         const union=score.totals[a]+score.totals[b]-score.count[id],value=mode==='jaccard'?(union>EPS?100*score.count[id]/union:0):score[mode][id];
         if(value<=EPS)continue;
@@ -68,7 +68,7 @@
     }
     function entries(input){return collect(input).rows;}
     function rank(input){
-      const context=engine.context(input.context||{}),key=JSON.stringify([context.from,context.to,context.rating,!!input.npc,!!input.exactTwo,input.children==='yes',!!(input.excludeSchool||input.excludeClub),!!input.excludeClub,input.mode,input.match,input.matchedIds]);
+      const context=engine.context(input.context||{}),key=JSON.stringify([context.from,context.to,context.rating,!!input.npc,!!input.exactTwo,input.children==='yes',!!input.excludeSchool,!!input.excludeClub,input.mode,input.match,input.matchedIds]);
       if(pageCache?.key!==key)pageCache={key,...collect(input,MAX_ROWS)};
       const offset=Math.max(0,Math.min(pageCache.rows.length,Math.floor(Number(input.offset)||0))),rows=pageCache.rows.slice(offset,offset+PAGE_SIZE),nextOffset=offset+rows.length;
       return {rows,offset,nextOffset,hasMore:nextOffset<pageCache.rows.length,positivePairs:pageCache.positivePairs,totalScore:pageCache.totalScore,pageSize:PAGE_SIZE,maxRows:MAX_ROWS};

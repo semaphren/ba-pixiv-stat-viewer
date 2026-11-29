@@ -15,7 +15,7 @@
       state={...Filters.defaults(),from:catalog.scope.start,to:catalog.scope.end,priorFrom:'',priorTo:'',view:'grid',mode:'split',rating:'all',npc:false,exactTwo:false,excludeSchool:false,excludeClub:false,match:'any',shown:100};
       for(const key of Object.keys(state)){const v=params.get(key);if(v!=null)state[key]=typeof state[key]==='boolean'?v==='1':v;}
       Filters.read(state,state);if(!['count','split','jaccard'].includes(state.mode))state.mode='split';if(!['all','safe','adult'].includes(state.rating))state.rating='all';if(!['any','both'].includes(state.match))state.match='any';
-      state.shown=Math.max(100,Math.min(300,Math.floor(Number(state.shown)||100)));if(state.excludeClub)state.excludeSchool=true;
+      state.shown=Math.max(100,Math.min(300,Math.floor(Number(state.shown)||100)));
       for(const key of ['from','to'])if(!Dates.parse(Dates.digits(state[key]),catalog.scope.start,catalog.scope.end))state[key]=key==='from'?catalog.scope.start:catalog.scope.end;
       if(state.from>state.to)state.to=state.from;
       if(!['grid','changes'].includes(state.view))state.view='grid';
@@ -39,7 +39,7 @@
       if(changeView())for(const id of ['pair-from','pair-to'])content.querySelector('#'+id).closest('.date-field').hidden=true;
       bindExport();
       for(const key of ['mode','rating','match'])content.querySelector('#pair-'+key).onchange=e=>{state[key]=e.target.value;save();query();};
-      for(const key of ['npc','exactTwo','excludeSchool','excludeClub'])content.querySelector('#pair-'+key).onchange=e=>{state[key]=e.target.checked;if(key==='excludeClub'&&state.excludeClub)state.excludeSchool=true;if(key==='excludeSchool'&&!state.excludeSchool)state.excludeClub=false;for(const id of ['excludeClub','excludeSchool'])content.querySelector('#pair-'+id).checked=state[id];if(key==='npc'){filters.sync(content,'pair-filter-',state);chips();}save();query();};
+      for(const key of ['npc','exactTwo','excludeSchool','excludeClub'])content.querySelector('#pair-'+key).onchange=e=>{state[key]=e.target.checked;if(key==='npc'){filters.sync(content,'pair-filter-',state);chips();}save();query();};
       filters.bind(content,'pair-filter-',state,key=>{chips();save();clearTimeout(timer);if(key==='q'){version++;cancelExport();lastResult=null;syncExport();content.querySelector('#pair-more').disabled=true;timer=setTimeout(query,120);}else query();});
       content.querySelector('#pair-filter-reset').onclick=()=>{Filters.clear(state);state.shown=100;draw();};content.querySelector('#pair-more').onclick=()=>query(true);dates('from');dates('to');chips();save();query(false,true);
     }

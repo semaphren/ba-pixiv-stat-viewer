@@ -42,7 +42,7 @@ async function getPairs(){
     const base=new URL('../pairs/',sourceBase),response=await fetch(new URL('manifest.json',base),{cache:'no-cache'});if(!response.ok)throw Error('HTTP '+response.status);
     const meta=await response.json();if(meta.schemaVersion!==1||meta.eventsSha256!==sourceManifest.files['events.bin.gz'].sha256||meta.linksSha256!==sourceManifest.files['links.bin.gz'].sha256||meta.file?.name!=='raw_cardinality.bin.gz'||!/^[a-f0-9]{64}$/.test(meta.file.sha256||''))throw Error('Incompatible pair snapshot');
     if(typeof CharacterAffiliations==='undefined')importScripts('characters_affiliations.js?v=1e7e23f97c8b');
-    if(typeof CharacterPairMetrics==='undefined')importScripts('characters_pairs_metrics.js?v=12f11804b225');
+    if(typeof CharacterPairMetrics==='undefined')importScripts('characters_pairs_metrics.js?v=a1dfa0d3d148');
     const url=new URL(meta.file.name,base);url.searchParams.set('v',meta.file.sha256);
     const basis=CharacterPairMetrics.decodeBasis(await bytes(url));if(basis.length!==meta.specialEvents)throw Error('Pair basis size mismatch');
     if(generation!==snapshotGeneration)throw Error('Data snapshot replaced');
