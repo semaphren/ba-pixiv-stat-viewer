@@ -4,6 +4,7 @@
 .timeline-x-tick{stroke:var(--ui-border-strong,#b9c6d5);stroke-width:1;vector-effect:non-scaling-stroke}
 .timeline-frame{position:relative;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 .timeline-frame .timeline-interactive svg[data-timeline-plot]{touch-action:none;user-select:none;cursor:grab}
+.timeline-frame .timeline-interactive[data-zoom-locked=true] svg[data-timeline-plot]{touch-action:pan-y pinch-zoom}
 .timeline-interactive.is-panning svg[data-timeline-plot]{cursor:grabbing}
 .timeline-frame .overview-selected-line,.timeline-frame .series-selected-line{stroke:var(--ui-accent,#1768c4);stroke-width:1.2;stroke-dasharray:1.5 1.5;vector-effect:non-scaling-stroke}
 .timeline-no-data{fill:var(--ui-chart-no-data);pointer-events:none}

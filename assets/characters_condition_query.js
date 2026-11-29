@@ -1,9 +1,9 @@
 /* Search-only typed predicates. Shared student filters and metric formulas stay external. */
 (function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;root.CharacterConditionQuery=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
-  const DAY=86400,VERSION=1,MAX_RULES=24;
+  const DAY=86400,VERSION=1,MAX_RULES=32;
   const METRICS=['total','mean','peak','first','share','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'];
-  const KINDS=['metric','costumes','releaseDate','releaseDays','firstDate','pixivDays','story','attribute'];
+  const KINDS=['metric','attribute','costumes','releaseDate','releaseDays','firstDate','pixivDays','story'];
   const OPS=['gte','lte','gt','lt','eq','ne','between','outside','available','unavailable'];
   const ATTRIBUTES=['school','club','year','official','glasses','ears','children','hair'];
   const moving=key=>['peak','first','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(key);
@@ -13,6 +13,12 @@
   const copy=value=>JSON.parse(JSON.stringify(value));
   function defaults(scope,n=7){return {version:VERSION,common:{from:scope.start,to:scope.end,n,rating:'all',npc:false},filters:{},groups:[]};}
   function rule(id,kind='metric'){return {id,kind,metric:'total',measure:'value',op:'gte',n:7,a:{type:'number',value:'0'},b:{type:'number',value:'100'},countMode:'period',story:'',attribute:'school',attributeValue:'',override:null};}
+  function migrateFilters(query){
+    if(['orange','yellow_blond'].includes(query.filters.hair))query.filters.hair='blond';
+    let sequence=Math.max(0,...query.groups.flatMap(g=>g.rules).map(r=>Number(r.id.slice(1))||0));
+    const groups=ATTRIBUTES.filter(key=>query.filters[key]).map(key=>({rules:[{...rule('r'+ ++sequence,'attribute'),op:'eq',attribute:key,attributeValue:query.filters[key]}]}));
+    query.groups=[...groups,...query.groups];query.filters={};return query;
+  }
   function context(query,condition){const c={...query.common,...(condition?.override||{})};return {from:day(c.from),to:day(c.to)+DAY,nDays:condition?.n??c.n,rating:condition?.metric==='adultShare'?'all':c.rating};}
   function contextKey(metric,c){return JSON.stringify([metric,c.from,c.to,c.nDays,c.rating]);}
   function validate(query,scope){
@@ -63,8 +69,9 @@
   const or=values=>values.includes(true)?true:values.includes(null)?null:false;
   function evaluate({query,order,batches,catalog,metadata,matches,ranked,rankEligible,label}){
     const chars=new Map(catalog.characters.map(c=>[c.id,c])),entities=new Map(catalog.entities.map(e=>[e.id,e]));
-    const candidates=catalog.entities.filter(e=>{const c=chars.get(e.characterId||e.id);return c?.enabled!==false&&(query.common.npc||c?.playable)&&matches(c,query.filters,e);});
-    const baseCandidates=candidates.filter(e=>!e.costumeId),tables=new Map();
+    const eligible=catalog.entities.filter(e=>{const c=chars.get(e.characterId||e.id);return c?.enabled!==false&&(query.common.npc||c?.playable);});
+    const candidates=eligible.filter(e=>matches(chars.get(e.characterId||e.id),query.filters,e));
+    const baseCandidates=eligible.filter(e=>!e.costumeId),tables=new Map();
     for(const batch of batches){
       const key=batch.metric,rows=new Map(batch.rows.map(r=>[r.id,r]));
       const ordered=ranked(batch.rows,batch.baseIds,batch.comparisonIds,key,batch.context.to),ranks=new Map(ordered.map(r=>[r.id,r.rank]));
@@ -78,7 +85,7 @@
       }
       if(r.kind==='attribute'){
         const trait=metadata.traits?.[c.id];
-        if(r.attribute==='year'&&c.year==null||r.attribute==='school'&&!c.school?.id||r.attribute==='glasses'&&typeof trait?.glasses!=='boolean'||r.attribute==='ears'&&typeof trait?.animalEars!=='boolean'||r.attribute==='hair'&&!trait?.hairColors?.length)return null;
+        if(r.attribute==='year'&&c.year==null||r.attribute==='school'&&!(globalThis.CharacterAffiliations?.schoolOf(c)||c.school)?.id||r.attribute==='glasses'&&typeof trait?.glasses!=='boolean'||r.attribute==='ears'&&typeof trait?.animalEars!=='boolean'||r.attribute==='hair'&&!trait?.hairColors?.length)return null;
         return matches(c,{[r.attribute]:r.attributeValue},e)?1:0;
       }
       if(r.kind==='story')return (metadata.characterStories[c.id]||[]).includes(r.story)?1:0;
@@ -112,5 +119,5 @@
     rows.sort((a,b)=>a.value==null?b.value==null?label(a.id).localeCompare(label(b.id)):1:b.value==null?-1:(order.desc===false?1:-1)*(a.value-b.value)||label(a.id).localeCompare(label(b.id)));
     return {errors:[],summaries,resolved,rows,unknown,candidateCount:candidates.length,baseCandidateCount:baseCandidates.length};
   }
-  return {DAY,VERSION,MAX_RULES,METRICS,KINDS,OPS,ATTRIBUTES,moving,day,date,validDate,copy,defaults,rule,context,contextKey,validate,requests,stats,compare,and,or,evaluate};
+  return {DAY,VERSION,MAX_RULES,METRICS,KINDS,OPS,ATTRIBUTES,moving,day,date,validDate,copy,defaults,rule,migrateFilters,context,contextKey,validate,requests,stats,compare,and,or,evaluate};
 });

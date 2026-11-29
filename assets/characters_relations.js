@@ -38,7 +38,7 @@
     const UI=root.CharacterUI,D=root.CharacterDates,M=root.CharacterRelationsMath,E=root.CharacterExports,V=root.CharacterRelationsView;
     const t=(k,p)=>I.t(k,p),tx=(k,p)=>esc(t(k,p)),characters=new Map(catalog.characters.map(c=>[c.id,c])),entities=new Map(catalog.entities.map(e=>[e.id,e]));
     const $=id=>content.querySelector('#'+id),label=id=>entities.get(id)?.costumeId?entityName(id):name(characters.get(entities.get(id)?.characterId||id));
-    let state,result=null,resizer=null,viewport=null,disposed=false,version=0,timer=null,png=null,exporting=false;
+    let state,result=null,resizer=null,viewport=null,zoomLock=null,disposed=false,version=0,timer=null,png=null,exporting=false;
     const fresh=()=>({x:{metric:'total',measure:'value',from:catalog.scope.start,to:catalog.scope.end,n:UI.windowDays(),rating:'all'},y:{metric:'mean',measure:'value',from:catalog.scope.start,to:catalog.scope.end,n:UI.windowDays(),rating:'all'},npc:false,forms:false,regression:false,fit:'all',pointAction:'portrait',pins:[],excluded:[],viewport:V.reset()});
     const visible=()=>visiblePoints(result,state.excluded),automaticExcluded=()=>(result?.excluded||[]).filter(p=>!state.excluded.includes(p.id));
     function read(params){
@@ -69,7 +69,7 @@
       ${field('relation-fit','relations.fit',`<select id="relation-fit"${state.regression?'':' disabled'}>${['all','separate'].map(v=>opt(v,t('relations.fit.'+v),state.fit)).join('')}</select>`)}
       ${field('relation-point-action','relations.point_action',`<select id="relation-point-action">${['portrait','exclude'].map(v=>opt(v,t('relations.point_action.'+v),state.pointAction)).join('')}</select>`)}
       <button id="relation-reset">${UI.action('actions.reset',tx('actions.reset'))}</button></div></fieldset>
-      <section class="relation-results"><div class="section-heading"><h2>${tx('relations.chart')}</h2><div class="action-group"><button id="relation-range">${UI.action('chart.reset_range',tx('chart.reset_range'))}</button><button id="relation-size">${UI.action('chart.reset_size',tx('chart.reset_size'))}</button><button id="relation-csv" disabled>${UI.action('actions.csv',tx('actions.csv'))}</button><button id="relation-png" disabled>${UI.action('actions.png',tx('actions.png'))}</button></div></div>
+      <section class="relation-results"><div class="section-heading"><h2>${tx('relations.chart')}</h2><div class="action-group"><button id="relation-range">${UI.action('chart.reset_range',tx('chart.reset_range'))}</button><button id="relation-size">${UI.action('chart.reset_size',tx('chart.reset_size'))}</button>${globalThis.CharacterUI.zoomLockButton('relation-zoom-lock',I,'relation-chart')}<button id="relation-csv" disabled>${UI.action('actions.csv',tx('actions.csv'))}</button><button id="relation-png" disabled>${UI.action('actions.png',tx('actions.png'))}</button></div></div>
       <p class="small">${tx('relations.rank_basis')}</p><div id="relation-count" class="ui-scope" role="status"></div>
       <div id="relation-frame" class="timeline-frame relation-frame"><div id="relation-chart" class="relation-chart"></div>${root.CharacterTimeline.grip(I)}<div id="relation-tooltip" class="relation-tooltip" role="tooltip" hidden></div></div>
       <div id="relation-legend" class="relation-legend"></div><p class="small">${tx('relations.portrait_hint')}</p><div id="relation-fits" class="relation-fits"></div></section>
@@ -88,10 +88,10 @@
       $('relation-reset').onclick=()=>{cancelPNG();clearTimeout(timer);timer=null;state=fresh();result=null;draw();calculate();};
       $('relation-size').onclick=()=>resizer?.resetSize();$('relation-csv').onclick=saveCSV;$('relation-png').onclick=savePNG;
       $('relation-range').onclick=()=>{viewport?.dispose();viewport=null;state.viewport=V.reset();persist();renderPlot();bindViewport();};
-      resizer=root.CharacterTimeline.create({frame:$('relation-frame'),container:$('relation-chart'),resizeOnly:true,onResize:renderPlot});
+      zoomLock=UI.bindZoomLock($('relation-zoom-lock'),{I,container:$('relation-chart')});resizer=root.CharacterTimeline.create({zoomLock,frame:$('relation-frame'),container:$('relation-chart'),resizeOnly:true,onResize:renderPlot});
       if(result)renderResults();
     }
-    function bindViewport(){if(viewport||disposed)return;viewport=V.create({container:$('relation-chart'),getView:()=>state.viewport,onChange:value=>{cancelPNG();state.viewport=value;renderPlot();},onEnd:()=>persist()});}
+    function bindViewport(){if(viewport||disposed)return;viewport=V.create({zoomLock,container:$('relation-chart'),getView:()=>state.viewport,onChange:value=>{cancelPNG();state.viewport=value;renderPlot();},onEnd:()=>persist()});}
     function cancelPNG(){if(png){png.abort();const button=$('relation-png');if(button)button.disabled=!visible().length;}png=null;exporting=false;}
     function schedule(){cancelPNG();viewport?.dispose();viewport=null;state.viewport=V.reset();result=null;++version;persist();clearTimeout(timer);$('relation-csv').disabled=$('relation-png').disabled=true;$('relation-count').textContent=t('loading.label');$('relation-fits').style.visibility='hidden';UI.busy($('relation-chart'),{message:t('loading.label'),minHeight:420});timer=setTimeout(calculate,100);}
     function context(axis){return {from:stamp(axis.from),to:stamp(axis.to)+DAY,nDays:axis.n,rating:axis.metric==='adultShare'?'all':axis.rating};}

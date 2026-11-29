@@ -21,7 +21,7 @@
     }
     return rows;
   }
-  function create({container,readout,legend,summary,I,onRangeChange,onSelectDate}){
+  function create({container,readout,legend,summary,zoomButton,I,onRangeChange,onSelectDate}){
     const UI=globalThis.CharacterUI,T=globalThis.CharacterTimeline,P=globalThis.CharacterOverview,t=(key,p)=>I.t(key,p),esc=UI.esc;
     let response=null,options=null,series=null,geometry=null,timeline=null,hover=null,disposed=false,cacheSource=null;const valueCache=new Map();
     const view=()=>T.limit(Math.round((stamp(options.from)-response.ts[0])/DAY),Math.round((stamp(options.to)-response.ts[0])/DAY),response.ts.length);
@@ -65,7 +65,7 @@
       readout.innerHTML=`<strong>${esc(day)}</strong>`+(inside?`<span>${esc(options.names[0])}: ${esc(show(a))}${response.calculation==='members'?' (n='+response.items[0][nKey][index]+')':''}</span><span>${esc(options.names[1])}: ${esc(show(b))}${response.calculation==='members'?' (n='+response.items[1][nKey][index]+')':''}</span><span><b>${esc(t('compare.series.difference'))}: ${esc(finite(d)?(d>0?'+':'')+show(d):'—')}</b></span>`:`<span>${esc(t('series.no_data'))}</span>`);
     }
     function point(event){const svg=container.querySelector('svg');if(!geometry||!svg)return null;const p=svg.createSVGPoint();p.x=event.clientX;p.y=event.clientY;const px=p.matrixTransform(svg.getScreenCTM().inverse()).x;if(px<geometry.left||px>geometry.width-geometry.right)return null;return Math.round(geometry.first+(px-geometry.left)/(geometry.width-geometry.left-geometry.right)*Math.max(1,geometry.last-geometry.first));}
-    timeline=T.create({frame:container.parentElement,container,getView:view,getLength:()=>response?.ts.length||1,onRange:change,onResize:draw,onHover:event=>{hover=point(event);inspect();},onLeave:()=>{hover=null;inspect();},onSelect:event=>{const index=point(event);if(index!=null&&index>=0&&index<response.ts.length)onSelectDate(date(response.ts[index]));}});
+    timeline=T.create({zoomLock:UI.bindZoomLock(zoomButton,{I,container}),frame:container.parentElement,container,getView:view,getLength:()=>response?.ts.length||1,onRange:change,onResize:draw,onHover:event=>{hover=point(event);inspect();},onLeave:()=>{hover=null;inspect();},onSelect:event=>{const index=point(event);if(index!=null&&index>=0&&index<response.ts.length)onSelectDate(date(response.ts[index]));}});
     return {render(value,settings){response=value;options=settings;hover=null;draw();},exportSVG:()=>draw({width:1232}),zoom(factor){if(response)change(T.zoom(view(),factor,.5,response.ts.length));},reset(){if(response)change({first:0,last:response.ts.length-1});},resetSize:()=>timeline.resetSize(),clear(){response=null;options=null;series=null;geometry=null;hover=null;cacheSource=null;valueCache.clear();container.innerHTML='';readout.innerHTML='';legend.innerHTML='';if(summary)summary.innerHTML='';},dispose(){disposed=true;timeline.dispose();response=null;options=null;series=null;geometry=null;cacheSource=null;valueCache.clear();}};
   }
   return {create,values,leadDays,exportRows,KEYS,COLORS};

@@ -15,7 +15,7 @@
       return {date:day,ts:stamp(day),kind:[...kinds.keys()].join(' '),label,fullLabel:label};
     });
   }
-  function create({container,readout,legend,I,label,onRangeChange,onSelectDate,getPoint}){
+  function create({container,readout,legend,zoomButton,I,label,onRangeChange,onSelectDate,getPoint}){
     const UI=globalThis.CharacterUI,Plot=globalThis.CharacterOverview,Timeline=globalThis.CharacterTimeline,t=(key,p)=>I.t(key,p),esc=UI.esc,fmt=(v,d=1,minimum=0)=>I.number(v,d,minimum);
     let response=null,options=null,layout=null,hover=null,pinned=null,timeline=null,pointKey=null,pointEpoch=0,pointFlight=null,pendingPoint=null,pointDisplay=null,disposed=false;
     const pointCache=new Map();
@@ -81,7 +81,7 @@
     }
     function point(event){const svg=container.querySelector('svg');if(!layout||!svg)return null;let xx;if(svg.createSVGPoint&&svg.getScreenCTM?.()){const p=svg.createSVGPoint();p.x=event.clientX;p.y=event.clientY;xx=p.matrixTransform(svg.getScreenCTM().inverse()).x;}else{const rect=svg.getBoundingClientRect();xx=(event.clientX-rect.left)*layout.width/rect.width;}if(xx<layout.left||xx>layout.width-layout.right)return null;return Math.max(layout.first,Math.min(layout.last,Math.round(layout.first+(xx-layout.left)/(layout.width-layout.left-layout.right)*Math.max(1,layout.last-layout.first))));}
     function zoom(factor){if(!response)return;const next=Timeline.zoom(range(),factor,.5,response.ts.length);updateRange(next.first,next.last);}
-    timeline=Timeline.create({frame:container.parentElement,container,getView:range,getLength:()=>response?.ts.length||1,onRange:next=>updateRange(next.first,next.last),onResize:draw,onHover:event=>{hover=point(event);inspect();},onLeave:()=>{hover=null;inspect();},onSelect:event=>{const index=point(event);if(index!=null&&index>=0&&index<response.ts.length){hover=null;onSelectDate(date(response.ts[index]));}}});
+    timeline=Timeline.create({zoomLock:UI.bindZoomLock(zoomButton,{I,container}),frame:container.parentElement,container,getView:range,getLength:()=>response?.ts.length||1,onRange:next=>updateRange(next.first,next.last),onResize:draw,onHover:event=>{hover=point(event);inspect();},onLeave:()=>{hover=null;inspect();},onSelect:event=>{const index=point(event);if(index!=null&&index>=0&&index<response.ts.length){hover=null;onSelectDate(date(response.ts[index]));}}});
     return {render(value,settings){if(disposed)return;response=value;options=settings;pinned=Math.max(0,Math.min(response.ts.length-1,Math.round((stamp(options.day)-response.ts[0])/DAY)));draw();},exportSVG:()=>draw({width:1232,height:300}),clear(){++pointEpoch;pointKey=null;pointDisplay=null;pendingPoint=null;pointCache.clear();response=null;options=null;layout=null;hover=null;container.innerHTML='';readout.innerHTML='';legend.innerHTML='';},resize:()=>draw(),zoom,reset(){if(response)updateRange(0,response.ts.length-1);},resetSize:()=>timeline.resetSize(),dispose(){disposed=true;timeline.dispose();++pointEpoch;pointCache.clear();pointKey=null;pointDisplay=null;pendingPoint=null;response=null;options=null;layout=null;hover=null;}};
   }
   return {create,COLORS,memberMarkers};

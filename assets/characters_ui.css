@@ -1,5 +1,6 @@
 /* Shared viewer system. Read and orientation routes retain semantic variants. */
 .ui-icon { display:inline-block; vertical-align:middle; flex:none; pointer-events:none; }
+.analysis-workspace .chart-zoom-lock[aria-pressed=false] { color:var(--ui-accent-hover); border-color:var(--ui-selected-border); background:var(--ui-selected); }
 .ui-action-label { pointer-events:none; }
 button:has(> .ui-action-label) { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
 button[hidden]:has(> .ui-action-label) { display:none; }
@@ -255,6 +256,9 @@ body.analysis-page :where(input)::placeholder,.ui-dialog :where(input)::placehol
 .analysis-workspace .settings-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
 .analysis-workspace .settings-row>.context-fields { display:contents; }
 .analysis-workspace .settings-row .settings-primary>.setting-metric { flex:0 1 180px; min-width:148px; }
+@media(min-width:621px) {
+  .analysis-workspace #series-settings .settings-primary>.setting-metric:nth-child(2) { flex:0 0 256px; }
+}
 .analysis-workspace #rank-settings .settings-primary>.setting-metric { flex-basis:160px; }
 .analysis-workspace .settings-row .settings-age select { width:auto; min-width:154px; }
 .analysis-workspace .settings-row .settings-choice { font-size:12px; padding-inline:8px; white-space:nowrap; }
@@ -614,7 +618,7 @@ body.analysis-page :where(input)::placeholder,.ui-dialog :where(input)::placehol
 .analysis-workspace .rank-tier .rank-name { font-size:12px; line-height:1.4; }
 .analysis-workspace .rank-tier .rank-value { margin-top:4px; font-size:16px; line-height:1.3; }
 .analysis-workspace .rank-chart-actions { gap:8px; margin:6px 0 8px; }
-.analysis-workspace .rank-chart-buttons { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:4px; padding:4px; border:1px solid var(--ui-border); border-radius:var(--ui-control-radius); }
+.analysis-workspace .rank-chart-buttons { display:inline-flex; align-items:center; flex-wrap:wrap; max-width:100%; gap:4px; padding:4px; border:1px solid var(--ui-border); border-radius:var(--ui-control-radius); }
 .analysis-workspace .rank-chart-buttons button { white-space:nowrap; }
 .analysis-workspace .rankings-page:has(.rank-chart-buttons) #rank-status:empty { min-height:0; margin:0; }
 .analysis-workspace .rank-chart-actions .small { color:var(--ui-subtle); font-size:12px; }

@@ -7,6 +7,7 @@
     const characters=new Map(catalog.characters.map(c=>[c.id,c])),entities=new Map(catalog.entities.map(e=>[e.id,e]));
     const filters=F.create({catalog,data,I,groupName,searchIndex,esc});
     let state,result=null,preview=null,disposed=false,previewToken=0,runToken=0,timer=null,png=null,busy=false,sequence=0;
+    const closedGroups=new WeakSet();
     const $=id=>content.querySelector('#'+id),field=(label,html)=>`<div class="field"><label for="${html.match(/\bid="([^"]+)"/)?.[1]||''}">${esc(label)}</label>${html}</div>`;
     const options=(rows,value)=>rows.map(([id,label])=>`<option value="${esc(id)}"${id===value?' selected':''}>${esc(label)}</option>`).join('');
     const select=(id,rows,value,attrs='')=>`<select id="${id}" ${attrs}>${options(rows,value)}</select>`;
@@ -24,7 +25,7 @@
       if(raw){if(raw.length>80000)throw Error('Invalid search state');const value=JSON.parse(raw);if(value.version!==1||Q.validate(value.draft,catalog.scope).some(e=>['schema','context','limit'].includes(e.code))||value.submitted&&Q.validate(value.submitted,catalog.scope).length)throw Error('Invalid search state');state={...state,...value};}
       if(!['grid','list'].includes(state.view)||!Q.METRICS.includes(state.order?.metric))throw Error('Invalid search state');
       for(const query of [state.draft,state.submitted].filter(Boolean)){
-        F.read(query.filters,query.filters);query.filters.q='';
+        F.read(query.filters,query.filters);query.filters.q='';Q.migrateFilters(query);
         for(const r of query.groups.flatMap(g=>g.rules))r.n=UI.normalizeWindowDays(r.n??r.override?.n??query.common.n);
       }
       state.order.n=UI.windowDays(raw?(state.order.n??state.order.override?.n??state.draft.common.n):UI.windowDays());
@@ -34,16 +35,6 @@
       D.bind(content,id,{getValue,bounds:()=>({min:typeof from==='function'?from():from,max:typeof to==='function'?to():to}),onChange,onCalendar:()=>D.open({value:getValue(),min:typeof from==='function'?from():from,max:typeof to==='function'?to():to,presets:D.statisticsPresets(catalog,I,end),I,onSelect:onChange})});
     }
     function mark(){persist();$('condition-dirty').hidden=!state.submitted||JSON.stringify(state.draft)===JSON.stringify(state.submitted);const needed=Q.moving(state.order.metric),input=$('condition-order-days'),host=input.closest('.field');input.disabled=!needed;host.classList.toggle('is-inactive',!needed);host.classList.toggle('is-active',needed);schedulePreview();}
-    function chips(){
-      const host=$('condition-chips');host.innerHTML=filters.chips({...state.draft.filters,npc:state.draft.common.npc}).map(([key,text])=>`<button class="filter-chip" data-clear="${key}" aria-label="${tx('filter.remove',{filter:text})}">${esc(text)} <span aria-hidden="true">×</span></button>`).join('');
-      for(const button of host.querySelectorAll('[data-clear]'))button.onclick=()=>{state.draft.filters[button.dataset.clear]='';if(button.dataset.clear==='school')state.draft.filters.club='';drawFilters();mark();};
-    }
-    function drawFilters(){
-      const host=$('condition-common-filters'),local={...state.draft.filters,npc:state.draft.common.npc};
-      host.innerHTML=filters.controls('condition-filter-',local);
-      host.querySelector('.filter-q').hidden=true;host.querySelector('input[type=search]').disabled=true;
-      filters.bind(host,'condition-filter-',local,()=>{for(const key of F.keys)state.draft.filters[key]=local[key];chips();mark();});chips();
-    }
     function draw(){
       disposed=false;content.innerHTML=`<div class="panel-heading"><h1>${tx('nav.condition_search')}</h1><p class="panel-description">${tx('condition.description')}</p></div>
       <div class="condition-layout"><section class="condition-editor" aria-label="${tx('condition.editor')}">
@@ -51,7 +42,6 @@
       ${D.field('condition-from',t('rank.range_from'),state.draft.common.from,I)}${D.field('condition-to',t('rank.range_to'),state.draft.common.to,I)}
       ${field(t('rating.label'),select('condition-rating',['all','safe','adult'].map(v=>[v,t('rating.'+v)]),state.draft.common.rating))}
       <label class="settings-choice"><input id="condition-npc" type="checkbox"${state.draft.common.npc?' checked':''}>${tx('npc.include')}</label></div></fieldset>
-      <fieldset class="context settings-card"><legend>${tx('condition.filters')}</legend><div id="condition-common-filters" class="filter-toolbar"></div><div id="condition-chips" class="filter-chips"></div></fieldset>
       <section class="condition-rules-section"><div class="section-heading"><h2>${tx('condition.rules')}</h2><span class="small">${tx('condition.and')}</span></div><p class="small">${tx('condition.help')}</p><div id="condition-groups"></div>
       <button id="condition-add" type="button">${globalThis.CharacterUI.action('condition.add',tx('condition.add'))}</button><p class="small">${tx('condition.limit',{count:Q.MAX_RULES})}</p></section>
       <div id="condition-errors" role="status"></div><div class="condition-submit"><button id="condition-submit" type="button">${globalThis.CharacterUI.action('condition.search',tx('condition.search'))}</button><button id="condition-all" type="button">${globalThis.CharacterUI.action('condition.all',tx('condition.all'))}</button><button id="condition-reset" type="button">${globalThis.CharacterUI.action('actions.reset',tx('actions.reset'))}</button></div>
@@ -64,12 +54,12 @@
       <label class="settings-choice"><input id="condition-forms" type="checkbox"${state.forms?' checked':''}>${tx('condition.forms')}</label></div>
       <div class="condition-result-actions"><div role="group" aria-label="${tx('rank.view')}">${['grid','list'].map(view=>`<button data-condition-view="${view}" aria-pressed="${view===state.view}">${globalThis.CharacterUI.action('rank.view.'+view,tx('rank.view.'+view))}</button>`).join('')}</div><div class="toolbar"><button id="condition-csv" disabled>${globalThis.CharacterUI.action('actions.csv',tx('actions.csv'))}</button><button id="condition-png" disabled>${globalThis.CharacterUI.action('actions.png',tx('actions.png'))}</button><button id="condition-link">${globalThis.CharacterUI.action('actions.share',tx('actions.share'))}</button></div></div></fieldset>
       <p class="small">${tx('condition.rank_basis')}</p><p id="condition-forms-note" class="small" hidden>${tx('condition.forms_note')}</p><p id="condition-order-context" class="small"></p><p id="condition-count" role="status"></p><div id="condition-results-body" class="condition-results-body">${UI.state({kind:'empty',message:t('condition.initial'),detail:t('condition.initial_help')})}</div></section></div>`;
-      drawFilters();drawRules();
+      drawRules();
       bindDate('condition-from',()=>state.draft.common.from,v=>{state.draft.common.from=v;mark();},{to:()=>state.draft.common.to});
       bindDate('condition-to',()=>state.draft.common.to,v=>{state.draft.common.to=v;mark();},{from:()=>state.draft.common.from,end:true});
       $('condition-order-days').onchange=e=>{state.order.n=UI.windowDays(e.target.value);e.target.value=state.order.n;mark();if(state.submitted)run(clone(state.submitted));};
       $('condition-rating').onchange=e=>{state.draft.common.rating=e.target.value;mark();};
-      $('condition-npc').onchange=e=>{state.draft.common.npc=e.target.checked;drawFilters();drawRules();mark();};
+      $('condition-npc').onchange=e=>{state.draft.common.npc=e.target.checked;drawRules();mark();};
       $('condition-add').onclick=()=>{state.draft.groups.push({rules:[Q.rule('r'+ ++sequence)]});drawRules();mark();};
       $('condition-submit').onclick=()=>submit(false);$('condition-all').onclick=()=>submit(true);
       $('condition-reset').onclick=()=>{previewToken++;runToken++;clearTimeout(timer);state=fresh();result=preview=null;busy=false;draw();persist();};
@@ -99,14 +89,15 @@
       ${r.kind==='costumes'?field(t('condition.count_mode'),select('condition-'+r.id+'-countMode',[['period',t('condition.count.period')],['through',t('condition.count.through')]],r.countMode)):''}
       ${r.kind==='attribute'?field(t('condition.attribute'),select('condition-'+r.id+'-attribute',Q.ATTRIBUTES.map(k=>[k,t(k==='school'||k==='club'?k+'.label':'filter.'+k)]),r.attribute)):''}
       ${field(t('condition.operator'),select('condition-'+r.id+'-op',operatorRows(r),r.op))}</div>
-      ${r.kind==='story'?`<label class="field">${tx('condition.story_search')}<input id="condition-${r.id}-story-query" type="search"></label>${field(t('condition.story'),select('condition-'+r.id+'-story',[['',t('condition.choose_story')],...metadata.stories.map(s=>[s.id,(s.jp||'—')+' · '+(s.names[I.language]||s.names.ko||s.names.ja)])],r.story))}<p class="small">${tx('condition.story_note')}</p>`:r.kind==='attribute'?field(t('condition.value'),select('condition-'+r.id+'-attributeValue',[['',t('filter.any')],...filters.options(r.attribute,{...state.draft.filters,npc:state.draft.common.npc})],r.attributeValue)):['available','unavailable'].includes(r.op)?'':operand(r,'a')+(['between','outside'].includes(r.op)?operand(r,'b'):'')}
+      ${r.kind==='story'?`<label class="field">${tx('condition.story_search')}<input id="condition-${r.id}-story-query" type="search"></label>${field(t('condition.story'),select('condition-'+r.id+'-story',[['',t('condition.choose_story')],...metadata.stories.map(s=>[s.id,(s.jp||'—')+' · '+(s.names[I.language]||s.names.ko||s.names.ja)])],r.story))}<p class="small">${tx('condition.story_note')}</p>`:r.kind==='attribute'?field(t('condition.value'),select('condition-'+r.id+'-attributeValue',[['',t('filter.any')],...filters.options(r.attribute,{npc:state.draft.common.npc})],r.attributeValue)):['available','unavailable'].includes(r.op)?'':operand(r,'a')+(['between','outside'].includes(r.op)?operand(r,'b'):'')}
       ${invariant?'':`<details class="condition-context"${r.override?' open':''}><summary>${tx('condition.override')}</summary><label class="settings-choice"><input data-override="${r.id}" type="checkbox"${r.override?' checked':''}>${tx('condition.override_enable')}</label>${r.override?`<div class="settings-row">${fixed?'':D.field('condition-'+r.id+'-from',t('rank.range_from'),ctx.from,I)+D.field('condition-'+r.id+'-to',t('rank.range_to'),ctx.to,I)}${r.kind==='metric'&&r.metric!=='adultShare'?field(t('rating.label'),select('condition-'+r.id+'-rating',['all','safe','adult'].map(k=>[k,t('rating.'+k)]),ctx.rating)):''}</div>`:''}</details>`}
       ${r.kind==='metric'?`<p class="small condition-definition">${tx('metric.'+r.metric+'.definition')}</p>`:r.kind==='costumes'?`<p class="small">${tx('condition.costume_note')}</p>`:''}
       <p class="small condition-rule-context" id="condition-${r.id}-context"></p><div class="condition-reference-stats" id="condition-${r.id}-stats"></div><p class="condition-rule-error" id="condition-${r.id}-error" role="status"></p></div>`;
     }
     function drawRules(){
       const focused=document.activeElement?.id;
-      $('condition-groups').innerHTML=state.draft.groups.map((g,i)=>`<section class="condition-group"><div class="condition-group-heading"><h3>${tx('condition.group',{number:i+1})}</h3><span>${tx('condition.or')}</span></div>${g.rules.map((r,j)=>ruleHTML(r,j)).join('')}<button type="button" data-alternative="${i}">${globalThis.CharacterUI.action('condition.alternative',tx('condition.alternative'))}</button></section>`).join('');
+      $('condition-groups').innerHTML=state.draft.groups.map((g,i)=>`<details class="condition-group"${closedGroups.has(g)?'':' open'}><summary><span class="condition-group-heading"><strong>${tx('condition.group',{number:i+1})}</strong><span>${tx('condition.or')}</span></span></summary><div class="condition-group-body">${g.rules.map((r,j)=>ruleHTML(r,j)).join('')}<button type="button" data-alternative="${i}">${globalThis.CharacterUI.action('condition.alternative',tx('condition.alternative'))}</button></div></details>`).join('');
+      for(const [i,details] of [...$('condition-groups').children].entries()){const g=state.draft.groups[i];details.ontoggle=()=>{if(details.isConnected)(details.open?closedGroups.delete(g):closedGroups.add(g));};}
       $('condition-add').disabled=allRules().length>=Q.MAX_RULES;
       for(const button of content.querySelectorAll('[data-alternative]')){button.disabled=allRules().length>=Q.MAX_RULES;button.onclick=()=>{state.draft.groups[Number(button.dataset.alternative)].rules.push(Q.rule('r'+ ++sequence));drawRules();mark();};}
       for(const button of content.querySelectorAll('[data-remove]'))button.onclick=()=>{for(const g of state.draft.groups)g.rules=g.rules.filter(r=>r.id!==button.dataset.remove);state.draft.groups=state.draft.groups.filter(g=>g.rules.length);drawRules();mark();};
@@ -144,7 +135,7 @@
     }
     function showErrors(errors){
       for(const r of allRules())if($('condition-'+r.id+'-error'))$('condition-'+r.id+'-error').textContent='';
-      for(const error of errors)if(error.id&&$('condition-'+error.id+'-error'))$('condition-'+error.id+'-error').textContent=t('condition.error.'+error.code);
+      for(const error of errors)if(error.id&&$('condition-'+error.id+'-error')){const el=$('condition-'+error.id+'-error');el.textContent=t('condition.error.'+error.code);el.closest('.condition-group').open=true;}
       $('condition-errors').textContent=errors.filter(e=>!e.id).map(e=>t('condition.error.'+e.code)).join(' ');
       $('condition-submit').disabled=!!errors.length||busy;
     }
@@ -180,13 +171,13 @@
     const visible=()=>result?.rows.filter(r=>state.forms||!r.comparison)||[];
     function reading(row,key=result?.order?.metric||state.order.metric){if(row.value==null)return '—';return fmt(row.value,['total','peak','first'].includes(key)?0:key==='uniformity'?2:1)+(['share','effectivePresence','effectiveContribution','adultShare'].includes(key)?'%':key==='peakMultiplier'?t('units.multiplier'):'');}
     function renderResults(){
-      if(!result||!state.submitted)return;const rows=visible(),host=$('condition-results-body');UI.ready(host);$('condition-forms-note').hidden=!rows.some(row=>row.comparison);
+      if(!result||!state.submitted)return;const rows=visible(),valueRules=state.submitted.groups.flatMap(g=>g.rules).filter(r=>!['attribute','story'].includes(r.kind)),host=$('condition-results-body');UI.ready(host);$('condition-forms-note').hidden=!rows.some(row=>row.comparison);
       const conditions=state.submitted.groups.map(g=>g.rules.map(r=>describe(r,state.submitted)).join(' '+t('condition.or_short')+' '));
       $('condition-submitted').innerHTML=`<p class="ui-scope">${esc(state.submitted.common.from+' — '+state.submitted.common.to+' · '+t('rating.'+state.submitted.common.rating)+' · '+t(state.submitted.common.npc?'npc.include':'section.playable'))}</p><details class="condition-query-summary"><summary>${tx('condition.submitted')}</summary><ul>${filters.chips({...state.submitted.filters,npc:state.submitted.common.npc}).map(([,text])=>'<li>'+esc(text)+'</li>').join('')}${conditions.map(c=>'<li>'+esc(c)+'</li>').join('')||'<li>'+tx('condition.all')+'</li>'}</ul></details>`;
       $('condition-result-title').textContent=t('condition.result_heading',{metric:t('metric.'+result.order.metric)});const orderedContext={...state.submitted.common,...(result.order.override||{}),n:result.order.n};$('condition-order-context').textContent=t('condition.order')+': '+(result.order.metric==='first'?t('first.period',{days:orderedContext.n}):orderedContext.from+' — '+orderedContext.to)+' · '+(result.order.metric==='adultShare'?t('condition.adult_context'):t('rating.'+orderedContext.rating))+(result.order.metric!=='first'&&Q.moving(result.order.metric)?' · '+t('units.days',{value:orderedContext.n}):'');
       $('condition-count').textContent=t('condition.result_count',{base:result.rows.filter(r=>!r.comparison).length,forms:result.rows.filter(r=>r.comparison).length,shown:rows.length,unknown:result.unknown});
       for(const b of content.querySelectorAll('[data-condition-view]'))b.setAttribute('aria-pressed',String(b.dataset.conditionView===state.view));
-      host.innerHTML=!rows.length?UI.state({kind:'empty',message:t('empty.filtered'),detail:t('condition.empty_help')}):`<div class="condition-${state.view}">${rows.map(row=>`<article class="condition-result-card${row.comparison?' condition-result-comparison':''}"><a href="${esc(href(row.id))}"><img ${UI.portraitAttributes(image(row.id),126)} width="126" height="102" alt="" loading="lazy"><div class="condition-result-identity"><span><b>${row.rank==null?'—':'#'+row.rank+(row.comparison?'*':'')}</b> ${esc(label(row.id))}</span><strong>${esc(reading(row))}</strong></div></a>${state.submitted.groups.length?`<details><summary>${tx('condition.matched_values')}</summary><dl>${state.submitted.groups.flatMap(g=>g.rules).map(r=>'<div><dt>'+esc(r.kind==='metric'?t('metric.'+r.metric):t('condition.kind.'+r.kind))+'</dt><dd>'+esc(numberText(row.values[r.id],r))+'</dd></div>').join('')}</dl></details>`:''}</article>`).join('')}</div>`;
+      host.innerHTML=!rows.length?UI.state({kind:'empty',message:t('empty.filtered'),detail:t('condition.empty_help')}):`<div class="condition-${state.view}">${rows.map(row=>`<article class="condition-result-card${row.comparison?' condition-result-comparison':''}"><a href="${esc(href(row.id))}"><img ${UI.portraitAttributes(image(row.id),126)} width="126" height="102" alt="" loading="lazy"><div class="condition-result-identity"><span><b>${row.rank==null?'—':'#'+row.rank+(row.comparison?'*':'')}</b> ${esc(label(row.id))}</span><strong>${esc(reading(row))}</strong></div></a>${valueRules.length?`<details><summary>${tx('condition.matched_values')}</summary><dl>${valueRules.map(r=>'<div><dt>'+esc(r.kind==='metric'?t('metric.'+r.metric):t('condition.kind.'+r.kind))+'</dt><dd>'+esc(numberText(row.values[r.id],r))+'</dd></div>').join('')}</dl></details>`:''}</article>`).join('')}</div>`;
       $('condition-csv').disabled=$('condition-png').disabled=!rows.length||!!png;
     }
     function filename(kind){const c=state.submitted.common;return ['pixiv-condition-search',result.order.metric,c.from,c.to,c.rating,Q.moving(result.order.metric)?'order-'+result.order.n+'d':'no-order-window',c.npc?'npc':'playable',state.submitted.groups.some(g=>g.rules.some(r=>r.override||r.kind==='metric'&&Q.moving(r.metric)&&r.n!==result.order.n))?'mixed-contexts':'shared-context',state.forms?'forms':'base',snapshotId.slice(0,8)].join('_')+'.'+kind;}

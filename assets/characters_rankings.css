@@ -70,6 +70,7 @@
 #rank-chart .rank-bar-hovered { stroke:#000; stroke-width:2; filter:brightness(1.15); vector-effect:non-scaling-stroke; }
 .rank-chart-wrap { position:relative; background:#fff; }
 #rank-chart { display:block; width:100%; min-height:230px; height:auto; touch-action:pan-y; user-select:none; cursor:crosshair; }
+#rank-chart[data-zoom-locked=true] { touch-action:pan-y pinch-zoom; }
 #rank-chart:focus,#rank-chart:focus-visible { outline:none; }
 .rank-hover { position:absolute; width:140px; display:flex; flex-direction:column; align-items:center; padding:.4rem; border:1px solid #777; background:#fff; box-shadow:0 2px 5px #0002; border-radius:4px; font-size:.82rem; pointer-events:none; z-index:2; text-align:center; }
 .rank-hover[hidden] { display:none; }

@@ -38,6 +38,8 @@
       image:'M3 3h18v18H3ZM3 17l6-6 5 5 3-3 4 4M16 7h.01',
       'zoom-in':'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM15 15l6 6M7 10h6M10 7v6',
       'zoom-out':'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM15 15l6 6M7 10h6',
+      lock:'M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0v4M12 14v3',
+      unlock:'M5 10h14v11H5ZM8 10V6a4 4 0 0 1 7.5-2M12 14v3',
       reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
       'filter-reset':'M3 4h18l-7 8v7l-4 2v-9ZM17 16l5 5M22 16l-5 5',
       range:'M4 5v14M20 5v14M9 8l-4 4 4 4M5 12h14m-4-4 4 4-4 4',
@@ -60,6 +62,7 @@
   const ACTION_ICONS=Object.freeze(Object.fromEntries([
     ['download',['actions.csv','actions.json','rank.csv','overview.csv_posts','overview.csv_students','overview.csv_effective']],
     ['image',['actions.png','export.png_busy']],['zoom-in',['rank.zoom_in']],['zoom-out',['rank.zoom_out']],
+    ['lock',['chart.zoom_locked']],['unlock',['chart.zoom_allowed']],
     ['filter-reset',['filter.reset','pairs.reset']],['reset',['actions.reset','groups.reset','groups.revert','compare.reset_all','compare.clear']],
     ['range',['chart.reset_range','chart.reset']],['size',['chart.reset_size']],
     ['select',['rank.select_visible','compare.select_all','compare.select_unassigned','groups.use_forms']],
@@ -73,6 +76,19 @@
   // Labels are already escaped by the caller, like the adjacent template text.
   function action(key,label){return ACTION_ICONS[key]?icon(ACTION_ICONS[key])+`<span class="ui-action-label" data-ui-action="${esc(key)}">${label}</span>`:label;}
   function actionSelect(selectHTML,name){return `<span class="ui-icon-select">${icon(name)}${selectHTML}</span>`;}
+  function zoomLockButton(id,I,controls){
+    return `<button type="button" class="chart-zoom-lock" id="${esc(id)}" aria-pressed="true"${controls?` aria-controls="${esc(controls)}"`:''} title="${esc(I.t('chart.zoom_unlock'))}" aria-label="${esc(I.t('chart.zoom_unlock'))}">${action('chart.zoom_locked',esc(I.t('chart.zoom_locked')))}</button>`;
+  }
+  function bindZoomLock(button,{I,container}){
+    let locked=true,disposed=false;
+    function sync(){
+      container?.setAttribute('data-zoom-locked',String(locked));if(!button)return;
+      const state=locked?'chart.zoom_locked':'chart.zoom_allowed',actionKey=locked?'chart.zoom_unlock':'chart.zoom_lock';
+      button.innerHTML=action(state,esc(I.t(state)));button.setAttribute('aria-pressed',String(locked));button.setAttribute('title',I.t(actionKey));button.setAttribute('aria-label',I.t(actionKey));
+    }
+    if(button)button.onclick=()=>{if(!disposed){locked=!locked;sync();}};sync();
+    return {get allowed(){return !disposed&&!locked;},dispose(){disposed=true;if(button)button.onclick=null;container?.removeAttribute('data-zoom-locked');}};
+  }
   function returnLink({id,href,label}){
     return `<a class="ui-return"${id?` id="${esc(id)}"`:''} href="${esc(href)}"><span>${esc(label)}</span>${icon('back')}</a>`;
   }
@@ -130,5 +146,5 @@
     svg.addEventListener('keydown',onKey);svg.addEventListener('focus',onFocus);
     return ()=>{svg.removeEventListener('keydown',onKey);svg.removeEventListener('focus',onFocus);};
   }
-  return {DEFAULT_WINDOW_DAYS,normalizeWindowDays,windowDays,replaceState,esc,portraitAttributes,icon,action,actionSelect,ACTION_ICONS,returnLink,chartSize,state,busy,ready,failure,scope,inspect,dismissOnBackdrop};
+  return {DEFAULT_WINDOW_DAYS,normalizeWindowDays,windowDays,replaceState,esc,portraitAttributes,icon,action,actionSelect,zoomLockButton,bindZoomLock,ACTION_ICONS,returnLink,chartSize,state,busy,ready,failure,scope,inspect,dismissOnBackdrop};
 });

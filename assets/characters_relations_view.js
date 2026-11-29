@@ -26,7 +26,7 @@
     return normalize({scale,x:v.x+(clamp(finite(anchorX,.5),0,1)-.5)*delta,y:v.y+(clamp(finite(anchorY,.5),0,1)-.5)*delta});
   }
   function pan(view,dx,dy){const v=normalize(view);return normalize({scale:v.scale,x:v.x+finite(dx,0)/v.scale,y:v.y+finite(dy,0)/v.scale});}
-  function create({container,getView,onChange,onEnd}){
+  function create({container,getView,onChange,onEnd,zoomLock=null}){
     const pointers=new Map(),listeners=[],captures=new Set();let disposed=false,frame=0,timer=0,pending=null,drag=null,pinch=null,suppressClick=false;
     const current=()=>pending||normalize(getView?.());
     function geometry(){
@@ -57,6 +57,7 @@
       if(disposed||!pointers.has(event.pointerId)||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
       pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});const g=geometry();if(!g)return;
       if(pinch&&pointers.size>=2){
+        if(!zoomLock?.allowed)return;
         event.preventDefault();const now=pair(),at=anchor(pinch,pinch.geometry),factor=pinch.distance>0?now.distance/pinch.distance:1;
         change(pan(zoom(pinch.view,factor,at.x,at.y),-(now.x-pinch.x)/g.width,(now.y-pinch.y)/g.height));return;
       }
@@ -77,7 +78,7 @@
     // later wheel gestures. Captured drags and pinches continue off the plot.
     function leave(event){if(!captures.has(event.pointerId))up(event);}
     function wheel(event){
-      if(disposed||pointers.size||!Number.isFinite(event.deltaY)||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
+      if(disposed||!zoomLock?.allowed||pointers.size||!Number.isFinite(event.deltaY)||!Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return;
       const g=geometry();if(!g)return;event.preventDefault();const at=anchor({x:event.clientX,y:event.clientY},g),delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?g.height:1);
       change(zoom(current(),Math.exp(clamp(-delta*.001,-.1,.1)),at.x,at.y));
       if(timer)root.clearTimeout(timer);timer=root.setTimeout(()=>{timer=0;finish();},160);
