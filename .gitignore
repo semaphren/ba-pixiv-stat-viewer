@@ -68,6 +68,11 @@
 !/assets/characters_relations_view.js
 !/assets/characters_relations.css
 
+# Popularity quiz runtime only; builders and review evidence stay upstream.
+!/assets/characters_quiz.js
+!/assets/characters_quiz_generator.js
+!/assets/characters_quiz.css
+
 # Document-rendering runtime and required license/font files only.
 !/assets/vendor/
 /assets/vendor/*
@@ -114,6 +119,8 @@
 !/data/school_colors.json
 !/data/overview.json
 !/data/groups.json
+# Offline-built public quiz bank required by the runtime above.
+!/data/quiz.json.gz
 !/data/characters/
 /data/characters/*
 !/data/characters/manifest.json
