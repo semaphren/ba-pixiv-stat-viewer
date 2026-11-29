@@ -1,0 +1,29 @@
+/* Pair identity cards share the analytical settings and numerical hierarchy. */
+.analysis-workspace .pair-student-filters{border-top:1px solid var(--ui-border);margin-top:16px;padding-top:16px}
+.analysis-workspace .pair-match{flex:0 1 auto;min-width:0}
+.analysis-workspace .pair-scope{margin-top:12px;color:var(--ui-muted)}
+.analysis-workspace .pair-scope p{margin:6px 0}
+.analysis-workspace .pair-scope details{font-size:13px;max-width:100%}
+.analysis-workspace .pair-method-notes{margin:8px 0 0;padding-left:20px;word-break:keep-all;overflow-wrap:anywhere;text-wrap:wrap;line-height:1.65}
+.analysis-workspace .pair-method-notes li+li{margin-top:6px}
+.analysis-workspace .pair-definition{word-break:keep-all;overflow-wrap:anywhere;text-wrap:wrap}
+.analysis-workspace .pair-scope summary{cursor:pointer;color:var(--ui-ink)}
+.analysis-workspace .pair-results{margin-top:28px}
+.analysis-workspace .pair-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,184px));gap:8px;margin-top:12px}
+.analysis-workspace .pair-card{border:1px solid var(--ui-border);border-radius:var(--ui-radius,6px);padding:8px;min-width:0;align-self:start}
+.analysis-workspace .pair-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.analysis-workspace .pair-card-head strong{font-size:18px;font-weight:600}
+.analysis-workspace .pair-rank{font-size:14px;font-weight:600;color:var(--ui-muted)}
+.analysis-workspace .pair-unit{font-size:12px;font-weight:400;margin-left:4px}
+.analysis-workspace .pair-identities{display:grid;grid-template-columns:repeat(2,63px);justify-content:center;gap:4px;margin-top:8px}
+.analysis-workspace .pair-student{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center;color:var(--ui-ink);font-size:14px}
+.analysis-workspace .pair-student img{width:63px;height:51px;object-fit:contain;image-rendering:auto;border-radius:3px}
+.analysis-workspace .pair-student span{overflow-wrap:anywhere}
+.analysis-workspace .pair-student:hover{color:var(--ui-accent)}
+.analysis-workspace .pair-grid>.ui-state{grid-column:1/-1}
+.analysis-workspace .pair-definition{font-size:13px;color:var(--ui-ink)}
+.analysis-workspace .pair-ratio-basis{font-size:12px;text-align:center;margin:8px 0 0;color:var(--ui-muted);font-variant-numeric:tabular-nums}
+.analysis-workspace .pair-more{margin-top:16px;min-height:36px;border:0;background:none;padding:4px 8px;text-decoration:underline;text-underline-offset:3px;color:var(--ui-accent);cursor:pointer}
+.analysis-workspace .pair-more:disabled{color:var(--ui-muted);cursor:wait}
+@media(max-width:620px){.analysis-workspace .pair-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.analysis-workspace .pair-student{font-size:12px}.analysis-workspace .pair-student-filters>.pair-match{flex-basis:100%}}
+@media(max-width:359px){.analysis-workspace .pair-grid{grid-template-columns:1fr}}

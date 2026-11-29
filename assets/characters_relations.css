@@ -1,0 +1,43 @@
+/* A paired-settings analytical surface in the existing visual system. */
+.relation-axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
+.relation-axes .context.settings-card{margin-block:16px;min-width:0}
+.relation-axis .settings-row{margin-bottom:12px}
+.relation-axis .field{flex:0 1 auto;min-width:0}
+.relation-axis select{max-width:100%}
+.relation-axis .date-field{flex:0 0 auto}
+.relation-axis .window-length input{width:76px}
+.relation-definition{margin:4px 0 0;line-height:1.6}
+.relation-results{margin-top:28px}
+.relation-results>.section-heading{gap:16px;flex-wrap:wrap}
+.relation-results .action-group{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.relation-chart{min-height:0;width:100%;line-height:0}
+.relation-chart>svg[data-scatter-plot]{display:block;width:100%;height:auto;overflow:visible}
+.relation-chart .ui-state{line-height:1.5}
+.relation-frame .timeline-interactive svg[data-timeline-plot]{cursor:grab;touch-action:none;user-select:none}
+.relation-point{cursor:pointer;outline:none}
+.relation-point:hover,.relation-point:focus-visible{filter:drop-shadow(0 1px 2px #25324280)}
+.relation-point:focus-visible>circle:first-child{stroke:var(--ui-accent);stroke-width:2}
+.relation-tooltip{position:absolute;pointer-events:none;max-width:240px;padding:6px 10px;background:var(--ui-canvas,#fff);border:1px solid var(--ui-border-strong);border-radius:var(--ui-unit-radius);font-size:13px;color:var(--ui-ink);line-height:1.5;z-index:2}
+.relation-tooltip[hidden]{display:none}
+.relation-legend{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0}
+.relation-legend>span,.relation-fits>p{display:flex;align-items:center;gap:6px;font-size:13px}
+.relation-fits>p{margin:8px 0;font-variant-numeric:tabular-nums}
+.relation-fits>p svg{flex:none}
+.relation-exclusions{margin-top:32px;padding-top:24px;border-top:1px solid var(--ui-border)}
+.relation-manual-exclusions{margin-top:28px;padding-top:24px;border-top:1px solid var(--ui-border)}
+.relation-manual-exclusions>.section-heading{gap:12px;flex-wrap:wrap}
+.relation-excluded-axis{margin-top:20px}
+.relation-excluded-axis h3{margin:0 0 10px;font-size:14px;font-weight:600}
+.relation-excluded-reason+.relation-excluded-reason{margin-top:16px}
+.relation-excluded-reason>p{margin:0 0 8px}
+.relation-excluded-grid{display:grid;grid-template-columns:repeat(auto-fill,84px);gap:8px;align-items:start}
+.relation-excluded-item{padding:4px;border:1px solid var(--ui-border);border-radius:var(--ui-unit-radius)}
+.relation-excluded-grid .relation-excluded-item{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.relation-excluded-item img{object-fit:contain;flex:none}
+.relation-excluded-item strong{font-size:12px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.relation-manual-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:8px}
+.relation-manual-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px}
+.relation-manual-item strong{font-size:13px}
+.relation-manual-item button{padding:6px 8px;white-space:nowrap}
+@media(max-width:1100px){.relation-axes{grid-template-columns:1fr;gap:0}}
+@media(max-width:620px){.relation-axis .settings-row{gap:12px}.relation-axis .field:first-child{max-width:100%}.relation-results .action-group{gap:6px}.relation-results .action-group button{font-size:12px}.relation-fits>p span{overflow-wrap:anywhere}}

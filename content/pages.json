@@ -1,0 +1,52 @@
+[
+  {
+    "id": "guide-site",
+    "section": "guide",
+    "slug": "usage",
+    "titleKey": "document.guide.title",
+    "descriptionKey": "document.guide.description",
+    "sources": {
+      "ko": "content/methods/site-guide.ko.md"
+    }
+  },
+  {
+    "id": "report-example",
+    "section": "reports",
+    "slug": "example",
+    "titleKey": "document.example.title",
+    "descriptionKey": "document.example.description",
+    "sources": {
+      "ko": "content/reports/example.ko.md"
+    }
+  },
+  {
+    "id": "method-pixiv-collection",
+    "section": "methods",
+    "slug": "pixiv-collection",
+    "titleKey": "document.pixiv.title",
+    "descriptionKey": "document.pixiv.description",
+    "sources": {
+      "ko": "content/methods/pixiv-collection.ko.md"
+    }
+  },
+  {
+    "id": "method-shiroko-correction",
+    "section": "methods",
+    "slug": "shiroko-correction",
+    "titleKey": "document.shiroko.title",
+    "descriptionKey": "document.shiroko.description",
+    "sources": {
+      "ko": "content/methods/shiroko-correction.ko.md"
+    }
+  },
+  {
+    "id": "method-effective-students",
+    "section": "methods",
+    "slug": "effective-students",
+    "titleKey": "document.effective.title",
+    "descriptionKey": "document.effective.description",
+    "sources": {
+      "ko": "content/methods/effective-students.ko.md"
+    }
+  }
+]

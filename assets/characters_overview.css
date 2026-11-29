@@ -1,0 +1,39 @@
+/* Shared-width overview plots and one settings card. Story cards are shared. */
+.overview-page { min-width:0; color:#000; }
+.overview-scope { margin:.2rem 0 .8rem; }
+.overview-settings { margin:.7rem 0; }
+.overview-effective-help { margin:.55rem 0 0; }
+.overview-section-heading { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.6rem 1rem; }
+.overview-csv { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .85rem; }
+.overview-charts { width:100%; outline-offset:3px; }
+.overview-chart-shell { width:100%; position:relative; background:#fff; }
+.overview-svg { display:block; width:100%; height:auto; background:#fff; overflow:visible; touch-action:pan-y; user-select:none; }
+.overview-svg text { font:12px sans-serif; fill:#000; }
+.overview-svg .overview-ylabel { font-size:14px; font-weight:700; text-anchor:start; }
+.overview-svg .overview-selected-label { font-size:11px; fill:#163f91; font-weight:700; }
+.overview-grid { fill:none; stroke:#e1e3e6; stroke-width:.7; vector-effect:non-scaling-stroke; }
+.overview-axis { fill:none; stroke:#72767b; stroke-width:.8; vector-effect:non-scaling-stroke; }
+.overview-selected-line { stroke:#163f91; stroke-width:1.75; stroke-dasharray:9 3 2 3; vector-effect:non-scaling-stroke; pointer-events:none; }
+.overview-hover-line { stroke:#69727e; stroke-width:1; stroke-dasharray:2 3; vector-effect:non-scaling-stroke; pointer-events:none; }
+.overview-hover-points { pointer-events:none; }
+.overview-charts.can-pan .overview-svg { cursor:grab; }
+.overview-charts.is-panning .overview-svg { cursor:grabbing; }
+.overview-readout { display:flex; flex-wrap:wrap; gap:.3rem .85rem; border:1px solid #d7dce3; border-radius:3px; background:#fff; padding:.5rem .65rem; font-size:.8rem; min-height:2.7em; font-variant-numeric:tabular-nums; }
+.overview-readout-window { flex-basis:100%; color:#555; font-size:.75rem; }
+.overview-csv { margin:.75rem 0; }
+.overview-csv button { font-size:.83rem; }
+.overview-missing { font-size:.83rem; margin:.6rem 0; }
+.overview-card-section,.overview-story-section { margin:1.7rem 0 0; padding-top:1rem; border-top:1px solid #cdd3dc; }
+.overview-section-heading h2 { margin:0; font-size:1.15rem; }
+.overview-section-heading .field { margin:0; }
+.overview-card-section>p { margin:.5rem 0; font-size:.83rem; }
+.overview-student-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:.5rem; margin:.8rem 0; }
+.overview-student-card { display:flex; align-items:center; gap:.4rem; min-width:0; padding:.4rem .45rem; border:1px solid #d8dee7; border-radius:4px; color:#000; text-decoration:none; background:#fff; }
+.overview-student-card:hover { border-color:#315b95; background:#f7faff; text-decoration:none; }
+.overview-student-card img { width:49px; height:49px; object-fit:contain; flex:0 0 49px; }
+.overview-student-card>div { display:flex; flex-direction:column; gap:.15rem; min-width:0; font-size:.86rem; }
+.overview-student-value { font-variant-numeric:tabular-nums; font-size:.95rem; }
+@media(max-width:700px) {
+  .overview-settings .context-fields { gap:.6rem; }
+  .overview-student-cards { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); }
+}
