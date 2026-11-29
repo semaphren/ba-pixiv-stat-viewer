@@ -3,6 +3,7 @@
 /*
 !/.gitignore
 !/index.html
+!/.nojekyll
 !/README.md
 !/_headers
 !/_redirects
