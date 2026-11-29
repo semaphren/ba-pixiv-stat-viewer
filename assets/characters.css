@@ -87,6 +87,8 @@ display:flex;
 .brand {
 font-weight:bold;
   display:block;
+  word-break:keep-all;
+  text-wrap:balance;
   margin:0 0 1.5rem
 }
 .sidebar nav a {
