@@ -17,6 +17,7 @@
   function validate(bank,snapshot){const expected=typeof snapshot==='string'?{snapshot}:snapshot;if(bank?.schemaVersion!==2||!['alternatives','periods','measures','pairs','forms','specials','firsts','values'].every(key=>Array.isArray(bank[key]))||Object.entries(expected).some(([key,value])=>bank[key]!==value))throw Error('QUIZ_SNAPSHOT_MISMATCH');if(bank.alternatives.length>2000||bank.periods.length>20||bank.measures.length>30||bank.pairs.length>50000||bank.specials.length>50000)throw Error('Invalid quiz projection');return bank;}
   function create(bank,{playableIds=null}={}){
     const cache=new Map(),pairs=new Map(),forms=new Map(),full=bank.periods.findIndex(p=>p.kind==='full'),years=bank.periods.flatMap((p,i)=>p.kind==='year'?[i]:[]);
+    const trackedFamilies=new Set(['individual','coappearance','mixed','duo_club']),exposureIds=bank.alternatives.map(alt=>alt.kind==='student'?[alt.id]:alt.kind==='duo'?alt.members:[]);
     const playable=playableIds?new Set(playableIds):null,playableOnly=playable?bank.alternatives.map(alt=>alt.members.every(id=>playable.has(alt.parent||id))):null;
     const pairKey=(a,b)=>[bank.alternatives[a].parent||bank.alternatives[a].id,bank.alternatives[b].parent||bank.alternatives[b].id].sort().join('|');
     for(const row of bank.pairs){if(!pairs.has(row[3]))pairs.set(row[3],[]);pairs.get(row[3]).push(row);}
@@ -32,19 +33,36 @@
       if(cache.size>=24)cache.delete(cache.keys().next().value);cache.set(key,rows);return rows;
     }
     function range(p){const period=bank.periods[p];return period.kind==='full'?[bank.scope.startTimestamp,bank.scope.endTimestamp]:[Math.max(bank.scope.startTimestamp,Date.parse(period.year+'-01-01T00:00:00+09:00')/1000),Math.min(bank.scope.endTimestamp,Date.parse((period.year+1)+'-01-01T00:00:00+09:00')/1000)];}
+    function exposureScore(alt,exposure){let sum=0;for(const id of exposureIds[alt])sum+=exposure.get(id)||0;return sum;}
+    function choose(rows,family,rng,exposure,weight){
+      if(!trackedFamilies.has(family))return weighted(rows,rng,weight);
+      let minimum=Infinity,preferred=[];
+      for(const row of rows){const score=exposureScore(row[0],exposure)+exposureScore(row[1],exposure);if(score<minimum){minimum=score;preferred=[row];}else if(score===minimum)preferred.push(row);}
+      return weighted(preferred,rng,weight);
+    }
     function generate(count,seed){
-      if(!COUNTS.includes(count))throw RangeError('Question count must be 10-100 in tens');const rng=random(seed),questions=[],used=new Set();let attempts=0;
+      if(!COUNTS.includes(count))throw RangeError('Question count must be 10-100 in tens');const rng=random(seed),questions=[],used=new Set(),exposure=new Map();let attempts=0;
       while(questions.length<count&&attempts++<count*100){
         const recipe=weighted(RECIPES,rng),rating=recipe.rating||weighted(RATINGS,rng).id,p=recipe.years&&rng()<.5?years[Math.floor(rng()*years.length)]:full;let q;
         if(recipe.id==='coappearance'){
-          const rows=bank.specials.filter(row=>!used.has(pairKey(row[0],row[1])));if(!rows.length)continue;const row=weighted(rows,rng,x=>x[4]);q={a:row[0],b:row[1],values:[row[2],row[3]],reference:row[5],family:'coappearance',pairKey:pairKey(row[0],row[1])};
+          const rows=bank.specials.filter(row=>!used.has(pairKey(row[0],row[1])));if(!rows.length)continue;const row=choose(rows,'coappearance',rng,exposure,x=>x[4]);q={a:row[0],b:row[1],values:[row[2],row[3]],reference:row[5],family:'coappearance',pairKey:pairKey(row[0],row[1])};
         }else{
           const families=recipe.families.filter(([family])=>family!=='mixed'||p===full&&rating!=='safe'),family=weighted(families,rng,x=>x[1])[0],mi=bank.measures.findIndex(m=>m.id===recipe.metric&&m.rating===rating&&(m.n||null)===(recipe.n||null)),rows=pool(p,mi,family).filter(row=>!used.has(row[5]));if(!rows.length)continue;
-          const row=weighted(rows,rng,x=>x[2]);q={a:row[0],b:row[1],values:[row[3],row[4]],family,pairKey:row[5]};
-          if(recipe.id==='adultShare'&&forms.has(q.pairKey)){q.seasonalEligible=true;if(rng()<.2){const variants=forms.get(q.pairKey),f=variants[Math.floor(rng()*variants.length)];q={...q,a:f[0],b:f[1],values:[f[2],f[3]],seasonal:true};}}
+          let candidates=rows,seasonalEligible=false,seasonal=false;
+          if(recipe.id==='adultShare'){
+            // Preserve the original weighted chance of a form-compatible pair,
+            // then its 20% form branch. Novelty is evaluated on the actual form.
+            const buckets=[{rows:[],weight:0,matched:false},{rows:[],weight:0,matched:true}];
+            for(const row of rows){const bucket=buckets[Number(forms.has(row[5]))];bucket.rows.push(row);bucket.weight+=row[2];}
+            const bucket=weighted(buckets.filter(b=>b.rows.length),rng);candidates=bucket.rows;seasonalEligible=bucket.matched;
+            if(seasonalEligible&&rng()<.2){seasonal=true;candidates=candidates.flatMap(row=>{const variants=forms.get(row[5]);return variants.map(f=>[f[0],f[1],row[2]/variants.length,f[2],f[3],row[5]]);});}
+          }
+          const row=choose(candidates,family,rng,exposure,x=>x[2]);q={a:row[0],b:row[1],values:[row[3],row[4]],family,pairKey:row[5]};
+          if(seasonalEligible)q.seasonalEligible=true;if(seasonal)q.seasonal=true;
         }
         used.add(q.pairKey);q={...q,recipe:recipe.id,period:p,metric:recipe.metric,rating,n:recipe.n||null,mode:recipe.id==='perMember'?'members':'group',ranges:[range(p),range(p)]};
         if(rng()<.5){[q.a,q.b]=[q.b,q.a];q.values=q.values.slice().reverse();}
+        if(trackedFamilies.has(q.family)){const step=q.family==='duo_club'?.25:1;for(const alt of [q.a,q.b])for(const id of exposureIds[alt])exposure.set(id,(exposure.get(id)||0)+step);}
         q.correct=q.values[0]>q.values[1]?0:1;questions.push(q);
       }
       if(questions.length!==count)throw Error('QUIZ_INSUFFICIENT_CANDIDATES');return {seed:seed>>>0,snapshot:bank.snapshot,questions};
