@@ -1,6 +1,6 @@
 /* Compact, ID-free event data stays in this worker. */
 importScripts('characters_metrics.js?v=526eb1a7a352');
-let engine, catalog, manifest, data, fixed, overviewEngine, groupEngine, comparisonPairs,pairEngine,pairBasisPromise,dataBase;
+let engine, catalog, manifest, data, fixed, overviewEngine, groupEngine, comparisonPairs,pairEngine,pairBasisPromise,dataBase,leaderEngine;
 let loadGeneration=0,snapshotGeneration=0;
 const caches=new Map();
 const rankSeriesCache=new Map();
@@ -54,6 +54,8 @@ async function getPairs(){
   }
   return pairBasisPromise;
 }
+function getLeaders(){if(!leaderEngine){if(typeof CharacterLeaderTime==='undefined')importScripts('characters_leader_time.js?v=5acbd11c53ae');leaderEngine=CharacterLeaderTime.create(engine,catalog);}return leaderEngine;}
+function leadership(id,context,npc,options){const time=getLeaders().metric(id,context,npc,options),denominator=time.eligible?time.end-time.start:null;return {leaderTime:time,leaderShare:{...time,unit:'percent',numerator:time.raw,denominator,raw:denominator>0?100*time.raw/denominator:null,value:denominator>0?100*time.raw/denominator:null}};}
 function cohort(includeNPC,selected){const ids=baseIds(includeNPC),entity=catalog.entities.find(e=>e.id===selected);if(entity?.costumeId&&entityEnabled(selected)&&!ids.includes(selected))ids.push(selected);return ids;}
 function cachedMetrics(context,ids,metric=null){
   const key=JSON.stringify(context)+(metric?'|'+metric:'');let rows=caches.get(key);
@@ -72,6 +74,7 @@ function rankingRows(rows,context){
 }
 function computeFixed(sourceEngine=engine,sourceData=data,sourceCatalog=catalog){const result={};for(const entity of sourceData.entities){if(!entityEnabled(entity.id,sourceCatalog))continue;const [lower,end]=sourceEngine.observationBounds(entity.id),first=entity.firstTimestamp,start=first==null?null:Math.max(lower,Math.floor((first+32400)/86400)*86400-32400),valid=lower<end,total=valid?sourceEngine.stream(entity.id,'all').sum(lower,end):null,days=start==null||start>=end?0:Math.ceil((end-Math.floor((start+32400)/86400)*86400+32400)/86400);result[entity.id]={total:valid?CharacterMetrics.halfUp(total):null,rawTotal:total,mean:days&&CharacterMetrics.meanEligible(first,end)?total/days:null,days,start,end};}return result;}
 function rankingResult(message){
+    if(['leaderTime','leaderShare'].includes(message.metric)){const context=engine.context(message.context),ids=baseIds(message.includeNPC),parents=new Set(ids),comparisonIds=message.comparisons?catalog.entities.filter(e=>e.costumeId&&parents.has(e.characterId)).map(e=>e.id):[];return {context,baseIds:ids,comparisonIds,rows:[...ids,...comparisonIds].map(id=>({id,firstTimestamp:engine.first(id),...leadership(id,context,message.includeNPC)}))};}
     if(['effectivePresence','effectiveContribution'].includes(message.metric)){
       const context=engine.context(message.context),ids=baseIds(message.includeNPC),overview=getOverview(),key=message.metric,
         contribution=key==='effectiveContribution',summary=contribution?overview.contributionSummary(context,message.includeNPC):overview.presenceSummary(context,message.includeNPC);
@@ -92,7 +95,7 @@ onmessage=async function(event){const message=event.data;try{
     const streams=decodeEvents(ev),nextData={...streams,bounds:message.bounds,entities:decodeLinks(links,sourceCatalog.entities,streams.times.length)},nextEngine=CharacterMetrics.create(nextData),nextFixed=computeFixed(nextEngine,nextData,sourceCatalog);
     // Publish a complete snapshot atomically; failed/reordered loads cannot mix catalogs.
     manifest=sourceManifest;catalog=sourceCatalog;dataBase=message.base;data=nextData;engine=nextEngine;fixed=nextFixed;snapshotGeneration++;
-    overviewEngine=null;groupEngine=null;comparisonPairs=null;pairEngine=null;pairBasisPromise=null;caches.clear();rankSeriesCache.clear();postMessage({id:message.id,result:{ready:true,fixed,events:streams.times.length}});return;
+    overviewEngine=null;groupEngine=null;leaderEngine=null;comparisonPairs=null;pairEngine=null;pairBasisPromise=null;caches.clear();rankSeriesCache.clear();postMessage({id:message.id,result:{ready:true,fixed,events:streams.times.length}});return;
   }
   if(!engine)throw Error('Data not initialized');
   if(message.type==='pairRankings'){const pairs=await getPairs();postMessage({id:message.id,result:pairs.rank(message)});return;}
@@ -102,11 +105,11 @@ onmessage=async function(event){const message=event.data;try{
     const pairs=await getPairs();postMessage({id:message.id,result:pairs.coappearance(message)});return;
   }
   if(message.type==='comparisonCoverage'){
-    if(typeof CharacterComparisons==='undefined')importScripts('characters_comparisons.js?v=7d86cebbd257');
+    if(typeof CharacterComparisons==='undefined')importScripts('characters_comparisons.js?v=9422297d05e2');
     postMessage({id:message.id,result:CharacterComparisons.sameCoverage(engine,catalog,message.entities,message.universe)});return;
   }
   if(message.type==='comparisonScopes'){
-    if(!comparisonPairs){if(typeof CharacterComparisons==='undefined')importScripts('characters_comparisons.js?v=7d86cebbd257');comparisonPairs=CharacterComparisons.scopePairs(engine,catalog);}
+    if(!comparisonPairs){if(typeof CharacterComparisons==='undefined')importScripts('characters_comparisons.js?v=9422297d05e2');comparisonPairs=CharacterComparisons.scopePairs(engine,catalog);}
     postMessage({id:message.id,result:comparisonPairs});return;
   }
   if(message.type==='affiliationRankings'){
@@ -114,8 +117,8 @@ onmessage=async function(event){const message=event.data;try{
     if(typeof CharacterAffiliations==='undefined')importScripts('characters_affiliations.js?v=1e7e23f97c8b');
     if(typeof CharacterAffiliationRankings==='undefined')importScripts('characters_affiliation_rankings.js?v=bc52661786ba');
     if(!CharacterAffiliationRankings.METRICS.includes(message.metric))throw Error('Invalid affiliation metric');
-    if(typeof CharacterComparisons==='undefined')importScripts('characters_comparisons.js?v=7d86cebbd257');
-    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=7c839eb37592');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
+    if(typeof CharacterComparisons==='undefined')importScripts('characters_comparisons.js?v=9422297d05e2');
+    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=b33548e104ba');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
     const context=engine.context(message.context),definitions=CharacterAffiliationRankings.definitions(catalog,message.kind,!!message.includeNPC),items=[],generation=snapshotGeneration;
     const presence=message.metric==='effectivePresence'?getOverview().presenceSummary(context,!!message.includeNPC):null;
     for(const def of definitions){
@@ -130,23 +133,28 @@ onmessage=async function(event){const message=event.data;try{
   }
   if(message.type==='comparisonSeries'){
     if(!Array.isArray(message.items)||message.items.length!==2||new Set(message.items.map(item=>item.id)).size!==2)throw Error('Comparison series requires two items');
-    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=7c839eb37592');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
+    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=b33548e104ba');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
     const context=engine.context(message.context),calculation=message.calculation||'group',items=message.items.map(item=>({id:item.id,...groupEngine.comparisonSeries(item.entities,context,calculation)}));
     postMessage({id:message.id,result:{context,calculation,ts:items[0].ts,items:items.map(({ts,...item})=>item)}});return;
   }
   if(message.type==='comparisonMetrics'){
     if(!Array.isArray(message.items)||message.items.length<2||message.items.length>CharacterComparisons.MAX_ITEMS||new Set(message.items.map(item=>item.id)).size!==message.items.length)throw Error('Invalid comparison items');
-    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=7c839eb37592');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
+    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=b33548e104ba');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
     const context=engine.context(message.context),overview=getOverview(),presence=overview.presenceSummary(context,!!message.includeNPC),items=message.items.map(item=>{
       const result=groupEngine.comparison(item.entities,context);
       for(const member of result.members)member.effectivePresence=member.id==='kei'&&member.scopes[0]!=='kei'?overview.presenceComparison(member.scopes[0],context,!!message.includeNPC):presence.get(member.id);
       result.group.effectivePresence=overview.groupPresenceValue(result.members,context,!!message.includeNPC);
+      const prepared=groupEngine.prepare(item.entities);
+      for(const member of result.members)Object.assign(member,member.scopes.length===1?leadership(member.scopes[0],context,!!message.includeNPC):leadership(member.id,context,!!message.includeNPC,{source:prepared.engine,key:member.id+'|'+member.scopes.join('|')}));
+      const valid=result.members.filter(m=>m.leaderTime.eligible),raw=valid.length?valid.reduce((s,m)=>s+m.leaderTime.raw,0):null,denominator=valid.reduce((s,m)=>s+m.leaderShare.denominator,0);
+      result.group.leaderTime={raw,value:raw,eligible:raw!=null,unit:'second',included:valid.length,total:result.members.length,reason:raw==null?'no_members':null};
+      result.group.leaderShare={...result.group.leaderTime,raw:denominator?100*raw/denominator:null,value:denominator?100*raw/denominator:null,unit:'percent',numerator:raw,denominator};
       return {id:item.id,...result};
     });
     postMessage({id:message.id,result:{context,includeNPC:!!message.includeNPC,items}});return;
   }
   if(['groupCounts','groupProfile','groupSeries','groupPoint','groupPeaks'].includes(message.type)){
-    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=7c839eb37592');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
+    if(!groupEngine){if(typeof CharacterGroupMetrics==='undefined')importScripts('characters_groups_metrics.js?v=b33548e104ba');groupEngine=CharacterGroupMetrics.create(engine,catalog);}
     const method={groupCounts:'counts',groupProfile:'profile',groupSeries:'series',groupPoint:'point',groupPeaks:'peaks'}[message.type];
     postMessage({id:message.id,result:groupEngine[method](message.entities,message.context,method==='point'?{timestamp:message.timestamp,metric:message.metric}:message.lines)});return;
   }
@@ -176,14 +184,14 @@ onmessage=async function(event){const message=event.data;try{
     const selectedContribution=selectedEntity.characterId==='kei'&&message.entity!=='kei'?overview.contributionComparison(message.entity,context,message.includeNPC):contribution.get(selectedEntity.characterId||selectedEntity.id);
     const presenceRows=presenceIds.map(id=>({id,firstTimestamp:engine.first(id),effectivePresence:id==='kei_past'?overview.presenceComparison(id,context,message.includeNPC):presence.get(id),effectiveContribution:id==='kei_past'?overview.contributionComparison(id,context,message.includeNPC):contribution.get(id)}));
     const wholeOnly={value:null,raw:null,eligible:false,start:null,end:null,reason:'whole_identity_only'};
-    postMessage({id:message.id,result:{selected:{...rows.get(message.entity),effectivePresence:selectedPresence,effectiveContribution:selectedContribution},rows:ids.map(id=>({...rows.get(id),effectivePresence:presence.get(id)||wholeOnly,effectiveContribution:contribution.get(id)||wholeOnly})),presenceRows,cohort:ids,fixedIds:cohort(true,message.entity),elapsedContext:context}});return;
+    postMessage({id:message.id,result:{selected:{...rows.get(message.entity),...leadership(message.entity,context,message.includeNPC),effectivePresence:selectedPresence,effectiveContribution:selectedContribution},rows:ids.map(id=>({...rows.get(id),...leadership(id,context,message.includeNPC),effectivePresence:presence.get(id)||wholeOnly,effectiveContribution:contribution.get(id)||wholeOnly})),presenceRows,cohort:ids,fixedIds:cohort(true,message.entity),elapsedContext:context}});return;
   }
   if(message.type==='rankings'){postMessage({id:message.id,result:rankingResult(message)});return;}
   if(['conditionMetrics','conditionPreview','relationMetrics'].includes(message.type)){
     if(!Array.isArray(message.requests)||message.requests.length>25)throw Error('Invalid condition requests');
     const generation=snapshotGeneration,results=[];
     for(const request of message.requests){
-      if(!['total','mean','peak','first','share','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'].includes(request.metric))throw Error('Invalid condition metric');
+      if(!['total','mean','peak','leaderTime','leaderShare','first','share','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'].includes(request.metric))throw Error('Invalid condition metric');
       const result=rankingResult({metric:request.metric,context:request.context,includeNPC:message.includeNPC,comparisons:true});
       if(['effectivePresence','effectiveContribution'].includes(request.metric)){
         const base=new Map(result.rows.map(row=>[row.id,row])),parents=new Set(result.baseIds),overview=getOverview();

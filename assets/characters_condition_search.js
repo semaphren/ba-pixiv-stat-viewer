@@ -73,18 +73,18 @@
     }
     function operatorRows(r){return (['story','attribute'].includes(r.kind)?['eq','ne']:Q.OPS).map(op=>[op,t('condition.op.'+op)]);}
     function numberText(value,r,standardDeviation=false){
-      if(value==null)return '—';if(['firstDate','releaseDate'].includes(r.kind))return standardDeviation?t('units.days',{value:fmt(value/Q.DAY,1)}):Q.date(value);
+      if(value==null)return '—';if(r.kind==='metric'&&r.metric==='leaderTime'&&r.measure!=='rank')return UI.duration(value,I);if(['firstDate','releaseDate'].includes(r.kind))return standardDeviation?t('units.days',{value:fmt(value/Q.DAY,1)}):Q.date(value);
       return fmt(value,standardDeviation?1:r.measure==='rank'||['costumes','releaseDays','pixivDays'].includes(r.kind)||r.kind==='metric'&&['total','peak','first'].includes(r.metric)?0:r.metric==='uniformity'?2:1);
     }
     function operand(r,key){
       const v=r[key],prefix='condition-'+r.id+'-'+key,refs=catalog.entities.filter(e=>{const c=character(e.id);return c?.enabled!==false&&(state.draft.common.npc||c.playable);}).sort((a,b)=>label(a.id).localeCompare(label(b.id)));
-      return `<div class="condition-operand">${field(t('condition.bound.'+key),select(prefix+'-type',[['number',t('condition.literal')],['student',t('condition.student')]],v.type))}${v.type==='student'?`<div class="condition-reference"><img src="${esc(image(v.id)||'')}" alt=""${v.id?'':' hidden'}>${field(t('condition.reference'),select(prefix+'-student',[['',t('condition.choose_student')],...refs.map(e=>[e.id,label(e.id)])],v.id||''))}</div>`:['releaseDate','firstDate'].includes(r.kind)?D.field(prefix,t('condition.date'),v.value,I):field(t('condition.number'),`<input id="${prefix}" inputmode="decimal" type="number" step="any" value="${esc(v.value)}">`)}<span class="small" id="${prefix}-resolved"></span></div>`;
+      return `<div class="condition-operand">${field(t('condition.bound.'+key),select(prefix+'-type',[['number',t('condition.literal')],['student',t('condition.student')]],v.type))}${v.type==='student'?`<div class="condition-reference"><img src="${esc(image(v.id)||'')}" alt=""${v.id?'':' hidden'}>${field(t('condition.reference'),select(prefix+'-student',[['',t('condition.choose_student')],...refs.map(e=>[e.id,label(e.id)])],v.id||''))}</div>`:['releaseDate','firstDate'].includes(r.kind)?D.field(prefix,t('condition.date'),v.value,I):field(t('condition.number'),`<input id="${prefix}" inputmode="decimal" type="number" step="any" value="${esc(v.value)}">`)+(r.kind==='metric'&&r.metric==='leaderTime'&&r.measure==='value'?field(t('condition.duration_unit'),select(prefix+'-unit',[['day',t('units.day')],['hour',t('units.hour')]],v.unit||'day')):'')}<span class="small" id="${prefix}-resolved"></span></div>`;
     }
     function ruleHTML(r,index){
       const fixed=r.kind==='metric'&&r.metric==='first',invariant=['story','attribute'].includes(r.kind),ctx={...state.draft.common,...(r.override||{}),n:r.n};
       return `<div class="condition-rule" data-rule="${r.id}"><div class="condition-rule-top"><strong>${tx('condition.rule',{number:index+1})}</strong><button type="button" data-remove="${r.id}" aria-label="${tx('condition.remove')}">${tx('condition.remove')}</button></div>
       <div class="settings-row">${field(t('condition.kind'),select('condition-'+r.id+'-kind',Q.KINDS.map(k=>[k,t('condition.kind.'+k)]),r.kind))}
-      ${r.kind==='metric'?field(t('settings.metric'),select('condition-'+r.id+'-metric',metricOptions(),r.metric))+field(t('condition.measure'),select('condition-'+r.id+'-measure',[['value',t('condition.value')],['rank',t('condition.rank')]],r.measure)):''}
+      ${r.kind==='metric'?field(t('settings.metric'),select('condition-'+r.id+'-metric',metricOptions(),r.metric)).replace('class="field"','class="field condition-metric-field"')+field(t('condition.measure'),select('condition-'+r.id+'-measure',[['value',t('condition.value')],['rank',t('condition.rank')]],r.measure)):''}
       ${r.kind==='metric'&&Q.moving(r.metric)?field(t('n.label'),`<input id="condition-${r.id}-n" type="number" min="1" max="365" value="${r.n}">`).replace('class="field"','class="field window-length is-active"'):''}
       ${r.kind==='costumes'?field(t('condition.count_mode'),select('condition-'+r.id+'-countMode',[['period',t('condition.count.period')],['through',t('condition.count.through')]],r.countMode)):''}
       ${r.kind==='attribute'?field(t('condition.attribute'),select('condition-'+r.id+'-attribute',Q.ATTRIBUTES.map(k=>[k,t(k==='school'||k==='club'?k+'.label':'filter.'+k)]),r.attribute)):''}
@@ -109,6 +109,7 @@
         const storyQuery=$(prefix+'story-query');if(storyQuery)storyQuery.oninput=e=>{const value=root.CharacterSearch.normalize(e.target.value);for(const option of $(prefix+'story').options)option.hidden=!!option.value&&!root.CharacterSearch.normalize(option.textContent).includes(value);};
         for(const key of ['a','b']){
           const type=$(prefix+key+'-type');if(!type)continue;type.onchange=e=>{r[key]={type:e.target.value,value:['releaseDate','firstDate'].includes(r.kind)?state.draft.common.to:'0',id:''};drawRules();mark();};
+          const unit=$(prefix+key+'-unit');if(unit)unit.onchange=e=>{r[key].unit=e.target.value;mark();};
           const student=$(prefix+key+'-student');if(student)student.onchange=e=>{r[key].id=e.target.value;drawRules();mark();};
           else if(['releaseDate','firstDate'].includes(r.kind))bindDate(prefix+key,()=>r[key].value,v=>{r[key].value=v;mark();},{from:'1900-01-01',to:'2100-12-31'});
           else $(prefix+key).oninput=e=>{r[key].value=e.target.value;mark();};
@@ -129,7 +130,7 @@
       $('condition-order').innerHTML=options(rows,state.order.ruleId?'rule:'+state.order.ruleId:'common:'+state.order.metric);
     }
     function describe(r,query){
-      const metric=r.kind==='metric'?t('metric.'+r.metric)+(r.measure==='rank'?' '+t('condition.rank'):''):r.kind==='attribute'?t(r.attribute==='school'||r.attribute==='club'?r.attribute+'.label':'filter.'+r.attribute):t('condition.kind.'+r.kind),operand=v=>v?.type==='student'?label(v.id):String(v?.value??'');
+      const metric=r.kind==='metric'?t('metric.'+r.metric)+(r.measure==='rank'?' '+t('condition.rank'):''):r.kind==='attribute'?t(r.attribute==='school'||r.attribute==='club'?r.attribute+'.label':'filter.'+r.attribute):t('condition.kind.'+r.kind),operand=v=>v?.type==='student'?label(v.id):String(v?.value??'')+(r.kind==='metric'&&r.metric==='leaderTime'&&r.measure==='value'?t(v?.unit==='hour'?'units.hour':'units.day'):'');
       const c={...query.common,...(r.override||{}),n:r.n},value=['story','attribute'].includes(r.kind)?r.kind==='story'?metadata.stories.find(s=>s.id===r.story)?.names?.ko||r.story:filters.options(r.attribute,{npc:query.common.npc}).find(([id])=>id===r.attributeValue)?.[1]||r.attributeValue:['available','unavailable'].includes(r.op)?'':operand(r.a)+(['between','outside'].includes(r.op)?' — '+operand(r.b):'');
       return metric+' '+t('condition.op.'+r.op)+' '+value+(r.kind==='metric'?' · '+(r.metric==='first'?t('first.period',{days:c.n}):c.from+' — '+c.to)+' · '+(r.metric==='adultShare'?t('condition.adult_context'):t('rating.'+c.rating))+(r.metric!=='first'&&Q.moving(r.metric)?' · '+t('units.days',{value:c.n}):''):r.kind==='costumes'?' · '+t('condition.count.'+r.countMode)+' · '+c.from+' — '+c.to:['releaseDays','pixivDays'].includes(r.kind)?' · '+t('rank.range_to')+': '+c.to:'');
     }
@@ -169,7 +170,7 @@
       finally{if(!disposed&&token===runToken){busy=false;UI.ready(host);$('condition-submit').disabled=Q.validate(state.draft,catalog.scope).length>0;}}
     }
     const visible=()=>result?.rows.filter(r=>state.forms||!r.comparison)||[];
-    function reading(row,key=result?.order?.metric||state.order.metric){if(row.value==null)return '—';return fmt(row.value,['total','peak','first'].includes(key)?0:key==='uniformity'?2:1)+(['share','effectivePresence','effectiveContribution','adultShare'].includes(key)?'%':key==='peakMultiplier'?t('units.multiplier'):'');}
+    function reading(row,key=result?.order?.metric||state.order.metric){if(row.value==null)return '—';if(key==='leaderTime')return UI.duration(row.value,I);return fmt(row.value,['total','peak','first'].includes(key)?0:key==='uniformity'?2:1)+(['share','effectivePresence','effectiveContribution','adultShare','leaderShare'].includes(key)?'%':key==='peakMultiplier'?t('units.multiplier'):'');}
     function renderResults(){
       if(!result||!state.submitted)return;const rows=visible(),valueRules=state.submitted.groups.flatMap(g=>g.rules).filter(r=>!['attribute','story'].includes(r.kind)),host=$('condition-results-body');UI.ready(host);$('condition-forms-note').hidden=!rows.some(row=>row.comparison);
       const conditions=state.submitted.groups.map(g=>g.rules.map(r=>describe(r,state.submitted)).join(' '+t('condition.or_short')+' '));
@@ -183,8 +184,8 @@
     function filename(kind){const c=state.submitted.common;return ['pixiv-condition-search',result.order.metric,c.from,c.to,c.rating,Q.moving(result.order.metric)?'order-'+result.order.n+'d':'no-order-window',c.npc?'npc':'playable',state.submitted.groups.some(g=>g.rules.some(r=>r.override||r.kind==='metric'&&Q.moving(r.metric)&&r.n!==result.order.n))?'mixed-contexts':'shared-context',state.forms?'forms':'base',snapshotId.slice(0,8)].join('_')+'.'+kind;}
     function exportCSV(){
       if(!state.submitted||!result)return;const c=state.submitted.common;
-      const rows=[['entity_id','name','rank','comparison','ordering_metric','raw_value','condition_values','query_json','order_json','snapshot']];
-      for(const row of visible())rows.push([row.id,label(row.id),row.rank,row.comparison,result.order.metric,row.value,JSON.stringify(row.values),JSON.stringify(state.submitted),JSON.stringify(result.order),snapshotId]);
+      const rows=[['entity_id','name','rank','comparison','ordering_metric','raw_value','condition_values','query_json','order_json','snapshot','metric_unit']];
+      for(const row of visible())rows.push([row.id,label(row.id),row.rank,row.comparison,result.order.metric,row.value,JSON.stringify(row.values),JSON.stringify(state.submitted),JSON.stringify(result.order),snapshotId,result.order.metric==='leaderTime'?'second':result.order.metric==='leaderShare'?'percent':'']);
       root.CharacterExports.csv(rows,filename('csv'));
     }
     async function exportPNG(){

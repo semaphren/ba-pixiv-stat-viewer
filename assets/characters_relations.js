@@ -1,8 +1,8 @@
 /* Independent metric axes reuse the personal-ranking engine and eligibility. */
 (function(root,factory){'use strict';const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;root.CharacterRelations=api;})(typeof globalThis!=='undefined'?globalThis:this,function(root){
   'use strict';
-  const METRICS=['total','mean','peak','first','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'];
-  const moving=key=>['peak','first','peakMultiplier','effectivePresence','effectiveContribution'].includes(key);
+  const METRICS=['total','mean','peak','leaderTime','leaderShare','first','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'];
+  const moving=key=>['peak','leaderTime','leaderShare','first','peakMultiplier','effectivePresence','effectiveContribution'].includes(key);
   const KINDS=['playable','npc','seasonal'],COLORS={playable:'#253242',npc:'#1598e5',seasonal:'#efaa3d'},STROKES={playable:'#0b1726',npc:'#075985',seasonal:'#955007'},RED='#bc263d';
   const DAY=86400,stamp=day=>Date.parse(day+'T00:00:00+09:00')/1000;
   function visiblePoints(result,excluded=[]){const hidden=new Set(excluded);return (result?.points||[]).filter(point=>!hidden.has(point.id));}
@@ -10,7 +10,7 @@
     if(!Number.isFinite(value)||value<extent[0]||value>extent[1])return false;
     if(axis.measure==='rank')return value>=1&&Number.isInteger(value);
     if(value<0)return false;
-    if(['adultShare','effectivePresence','effectiveContribution'].includes(axis.metric))return value<=100;
+    if(['adultShare','effectivePresence','effectiveContribution','leaderShare'].includes(axis.metric))return value<=100;
     return axis.metric!=='uniformity'||value<=1;
   }
   function exclusionGroups(points,reasonFor=(point,key)=>point[key+'Reason']||'unavailable'){
@@ -116,10 +116,10 @@
     function fitText(fit){if(fit.slope==null)return kindName(fit.kind)+' · '+t('relations.no_fit');const coeff=value=>I.number(Math.abs(value)<.00000001?0:value,2,2);return kindName(fit.kind)+' · n='+fit.n+' · y = '+coeff(fit.slope)+'x '+(fit.intercept<0?'−':'+')+' '+coeff(Math.abs(fit.intercept))+' · R² = '+(fit.r2==null?'—':I.number(fit.r2,3,3));}
     function tickValues(range,count,integer){let values=Array.from({length:count},(_,i)=>range[0]+(range[1]-range[0])*i/(count-1));if(integer){const start=Math.ceil(range[0]),end=Math.floor(range[1]);values=start<=end?Array.from({length:count},(_,i)=>Math.round(start+(end-start)*i/(count-1))):[];}return [...new Set(values)];}
     function integerAxis(key){return state[key].measure==='rank'||['total','peak','first'].includes(state[key].metric);}
-    function tick(value,key){return I.number(value,integerAxis(key)?0:state[key].metric==='uniformity'?2:1);}
+    function tick(value,key){if(state[key].metric==='leaderTime'&&state[key].measure==='value')return UI.duration(value,I);return I.number(value,integerAxis(key)?0:state[key].metric==='uniformity'?2:1);}
     function portrait(id){const e=entities.get(id),c=characters.get(e.characterId||e.id),path=c.costumes?.find(form=>form.id===id)?.portrait||c.portrait||'';return path===c.portrait?path.replace('/portrait/','/portrait_small/'):path;}
     function svg(width,height,points=visible(),pins=new Set(state.pins)){
-      const left=width<500?66:84,right=24,top=66,bottom=height-(width<500?86:64),xe=M.extent(points.map(p=>p.x)),ye=M.extent(points.map(p=>p.y)),ranges=V.ranges(xe,ye,state.viewport),xr=ranges.x,yr=ranges.y,x=v=>left+(v-xr[0])/(xr[1]-xr[0])*(width-left-right),y=v=>bottom-(v-yr[0])/(yr[1]-yr[0])*(bottom-top),series=fits(points),plotId='relation-plot-clip';
+      const left=state.y.metric==='leaderTime'&&state.y.measure==='value'?110:width<500?66:84,right=24,top=66,bottom=height-(width<500?86:64),xe=M.extent(points.map(p=>p.x)),ye=M.extent(points.map(p=>p.y)),ranges=V.ranges(xe,ye,state.viewport),xr=ranges.x,yr=ranges.y,x=v=>left+(v-xr[0])/(xr[1]-xr[0])*(width-left-right),y=v=>bottom-(v-yr[0])/(yr[1]-yr[0])*(bottom-top),series=fits(points),plotId='relation-plot-clip';
       const bound=(v,min,max)=>Math.max(min,Math.min(max,v)),inside={left:bound(x(xe[0]),left,width-right),right:bound(x(xe[1]),left,width-right),top:bound(y(ye[1]),top,bottom),bottom:bound(y(ye[0]),top,bottom)};
       const shading=`<path class="relation-outside" d="M${left} ${top}H${width-right}V${bottom}H${left}Z M${inside.left} ${inside.top}H${inside.right}V${inside.bottom}H${inside.left}Z" fill="#dce2eb" fill-rule="evenodd"/>`;
       let lines='',ticks='';
@@ -148,9 +148,9 @@
     function axisContext(key){const a=state[key];return t('relations.axis.'+key)+': '+axisLabel(key)+' · '+a.from+' — '+a.to+' · '+t('rating.'+(a.metric==='adultShare'?'all':a.rating));}
     function filename(ext){return E.filename('pixiv-relations',...['x','y'].flatMap(key=>{const a=state[key];return [key,a.metric,a.measure,a.from,a.to,moving(a.metric)?a.n+'d':'',a.metric==='adultShare'?'all':a.rating];}),state.npc?'npc':'playable',state.forms?'forms':'base',state.regression?state.fit:'no-fit')+'.'+ext;}
     function saveCSV(){
-      if(!result)return;const rows=[['entity_id','name','kind','included','x','y','x_value','x_rank','y_value','y_rank','x_exclusion','y_exclusion','manual_exclusion','x_settings','y_settings','include_npc','include_forms','viewport','snapshot']];
+      if(!result)return;const rows=[['entity_id','name','kind','included','x','y','x_value','x_rank','y_value','y_rank','x_exclusion','y_exclusion','manual_exclusion','x_settings','y_settings','include_npc','include_forms','viewport','snapshot','x_unit','y_unit']];
       const axisSettings=key=>JSON.stringify({...state[key],rating:state[key].metric==='adultShare'?'all':state[key].rating});
-      for(const p of [...result.points,...result.excluded])rows.push([p.id,label(p.id),p.kind,Number.isFinite(p.x)&&Number.isFinite(p.y)&&!state.excluded.includes(p.id),p.x,p.y,p.xRaw,p.xRank,p.yRaw,p.yRank,reason(p,'x'),reason(p,'y'),state.excluded.includes(p.id),axisSettings('x'),axisSettings('y'),state.npc,state.forms,JSON.stringify(state.viewport),snapshotId]);
+      for(const p of [...result.points,...result.excluded])rows.push([p.id,label(p.id),p.kind,Number.isFinite(p.x)&&Number.isFinite(p.y)&&!state.excluded.includes(p.id),p.x,p.y,p.xRaw,p.xRank,p.yRaw,p.yRank,reason(p,'x'),reason(p,'y'),state.excluded.includes(p.id),axisSettings('x'),axisSettings('y'),state.npc,state.forms,JSON.stringify(state.viewport),snapshotId,state.x.measure==='value'&&state.x.metric==='leaderTime'?'second':'',state.y.measure==='value'&&state.y.metric==='leaderTime'?'second':'']);
       if(state.regression){rows.push([],['regression','n','slope','intercept','r_squared','reason']);for(const fit of fits())rows.push([fit.kind,fit.n,fit.slope,fit.intercept,fit.r2,fit.reason||'']);}E.csv(rows,filename('csv'));
     }
     async function embedPortraits(source,signal){

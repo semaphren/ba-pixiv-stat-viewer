@@ -2,11 +2,11 @@
 (function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;root.CharacterConditionQuery=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const DAY=86400,VERSION=1,MAX_RULES=32;
-  const METRICS=['total','mean','peak','first','share','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'];
+  const METRICS=['total','mean','peak','leaderTime','leaderShare','first','share','peakMultiplier','effectivePresence','effectiveContribution','uniformity','adultShare'];
   const KINDS=['metric','attribute','costumes','releaseDate','releaseDays','firstDate','pixivDays','story'];
   const OPS=['gte','lte','gt','lt','eq','ne','between','outside','available','unavailable'];
   const ATTRIBUTES=['school','club','year','official','glasses','ears','children','hair'];
-  const moving=key=>['peak','first','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(key);
+  const moving=key=>['peak','leaderTime','leaderShare','first','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(key);
   const day=value=>Date.parse(value+'T00:00:00+09:00')/1000;
   const date=value=>new Date((value+32400)*1000).toISOString().slice(0,10);
   const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(day(value))&&date(day(value))===value;
@@ -38,6 +38,7 @@
         if(r.kind==='story'){if(!r.story||!['eq','ne'].includes(r.op))errors.push({id:r.id,code:'story'});continue;}
         if(['available','unavailable'].includes(r.op))continue;
         for(const bound of ['between','outside'].includes(r.op)?[r.a,r.b]:[r.a]){
+          if(r.kind==='metric'&&r.metric==='leaderTime'&&r.measure==='value'&&bound?.type==='number'&&(!['day','hour',undefined].includes(bound.unit)||Number(bound.value)<0))errors.push({id:r.id,code:'operand'});
           if(bound?.type==='student'){if(typeof bound.id!=='string'||!bound.id)errors.push({id:r.id,code:'reference'});}
           else if(bound?.type!=='number'||(['releaseDate','firstDate'].includes(r.kind)?!validDate(bound.value):String(bound.value).trim()===''||!Number.isFinite(Number(bound.value))))errors.push({id:r.id,code:'operand'});
         }
@@ -97,7 +98,7 @@
       return day(start)>=end?null:Math.ceil((end-day(start))/DAY);
     }
     const rules=query.groups.flatMap(g=>g.rules),resolved={},errors=[];
-    function bound(r,v){return v?.type==='student'?value(r,entities.get(v.id)):['releaseDate','firstDate'].includes(r.kind)?day(v?.value):Number(v?.value);}
+    function bound(r,v){return v?.type==='student'?value(r,entities.get(v.id)):['releaseDate','firstDate'].includes(r.kind)?day(v?.value):Number(v?.value)*(r.kind==='metric'&&r.metric==='leaderTime'&&r.measure==='value'?(v?.unit==='hour'?3600:DAY):1);}
     const summaries={};
     for(const r of rules){
       if(!['available','unavailable'].includes(r.op)&&!['story','attribute'].includes(r.kind)){

@@ -1,10 +1,17 @@
 {
-  "updated": null,
+  "updated": "2026-12-01",
   "contact": "semaphren@gmail.com",
   "hero": {
     "src": "assets/home/blue-archive-teaser.webp"
   },
-  "updates": [],
+  "updates": [
+    {
+      "date": "2026-12-01",
+      "entries": [
+        "home.update.20261201.leaderTime"
+      ]
+    }
+  ],
   "memorials": [
     "airi.webp",
     "airi_band.webp",

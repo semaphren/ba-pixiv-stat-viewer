@@ -8,8 +8,10 @@
   const jitter=id=>{let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%1001/1000-.5);};
   function wrap(text,width){const lines=[];let line='',used=0;for(const c of text){const size=/[\u0020-\u007e]/.test(c)?7:12;if(used+size>width&&line){lines.push(line);line='';used=0;}line+=c;used+=size;}if(line)lines.push(line);return lines.length?lines:[''];}
   function render({entries,width,distribution,showBox=true,showScatter=false,format,formatTick=format,pointName,t,esc}){
-    width=Math.max(240,Math.floor(width));const horizontal=width<entries.length*96+96,left=horizontal?Math.min(150,Math.max(95,width*.32)):58,right=horizontal?66:20,top=24,plotWidth=width-left-right;
-    const maximum=Math.max(0,...entries.map(e=>distribution?(e.summary?.max??0):(e.value??0)))||1,tickCount=horizontal?Math.max(1,Math.min(4,Math.floor(plotWidth/75))):4,step=10**Math.floor(Math.log10(maximum/tickCount)),unit=[1,2,5,10].map(n=>n*step).find(n=>n>=maximum/tickCount)||step*10,limit=Math.ceil(maximum/unit)*unit;
+    width=Math.max(240,Math.floor(width));const maximum=Math.max(0,...entries.map(e=>distribution?(e.summary?.max??0):(e.value??0)))||1,
+      labelWidth=[...String(formatTick(maximum*1.5))].reduce((sum,c)=>sum+(/[\u0020-\u007e]/.test(c)?7:12),0),horizontal=width<entries.length*96+96,
+      left=horizontal?Math.min(150,Math.max(95,width*.32)):Math.max(58,labelWidth+16),right=horizontal?Math.max(66,labelWidth/2+8):20,top=24,plotWidth=width-left-right;
+    const tickCount=horizontal?Math.max(1,Math.min(4,Math.floor(plotWidth/75))):4,step=10**Math.floor(Math.log10(maximum/tickCount)),unit=[1,2,5,10].map(n=>n*step).find(n=>n>=maximum/tickCount)||step*10,limit=Math.ceil(maximum/unit)*unit;
     const text=(x,y,value,anchor='start',className='')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" class="${className}">${esc(value)}</text>`,line=(x1,y1,x2,y2,cls='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"/>`;
     const names=entries.map(e=>wrap(e.label,horizontal?left-12:plotWidth/entries.length-8)),rowHeights=names.map(lines=>Math.max(58,lines.length*16+24)),plotHeight=horizontal?rowHeights.reduce((a,b)=>a+b,0):210,height=top+plotHeight+(horizontal?42:Math.max(...names.map(n=>n.length))*16+64);
     const coordinate=value=>horizontal?left+plotWidth*value/limit:top+plotHeight*(1-value/limit),parts=[];

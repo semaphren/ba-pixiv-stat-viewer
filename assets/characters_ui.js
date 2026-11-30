@@ -146,5 +146,6 @@
     svg.addEventListener('keydown',onKey);svg.addEventListener('focus',onFocus);
     return ()=>{svg.removeEventListener('keydown',onKey);svg.removeEventListener('focus',onFocus);};
   }
-  return {DEFAULT_WINDOW_DAYS,normalizeWindowDays,windowDays,replaceState,esc,portraitAttributes,icon,action,actionSelect,zoomLockButton,bindZoomLock,ACTION_ICONS,returnLink,chartSize,state,busy,ready,failure,scope,inspect,dismissOnBackdrop};
+  function duration(seconds,I){if(!Number.isFinite(seconds))return '—';const hours=Math.round(seconds/3600),days=Math.floor(hours/24);return days?I.t('units.duration_days_hours',{days:I.number(days,0),hours:I.number(hours%24,0)}):I.t('units.duration_hours',{hours:I.number(hours,0)});}
+  return {duration,DEFAULT_WINDOW_DAYS,normalizeWindowDays,windowDays,replaceState,esc,portraitAttributes,icon,action,actionSelect,zoomLockButton,bindZoomLock,ACTION_ICONS,returnLink,chartSize,state,busy,ready,failure,scope,inspect,dismissOnBackdrop};
 });

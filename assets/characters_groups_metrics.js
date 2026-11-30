@@ -180,7 +180,7 @@
       }
       return {context,calculation,ts,cumulative,rolling,rollingMean,cumulativeN,rollingN,sampleConvention:'UTC+9 day-end exclusive within observation bounds; full rolling windows after first post; raw estimates retained'};
     }
-    return {counts,profile,series,point,peaks,comparison,comparisonSeries};
+    return {counts,profile,series,point,peaks,comparison,comparisonSeries,prepare};
   }
   return {normalize,create};
 });

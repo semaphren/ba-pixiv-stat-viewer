@@ -26,11 +26,14 @@
 .condition-rule>.settings-row { margin-bottom:12px; }
 .condition-rule>label { margin-bottom:12px; }
 .condition-rule .field { flex:1 1 130px; }
+.condition-rule .condition-metric-field { flex-basis:270px; }
 .condition-rule .field select { width:100%; }
 .condition-rule .window-length { margin:0; padding:0; border:0; border-radius:0; }
 .condition-operand { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin:12px 0; }
 .condition-operand>.field:first-child { flex:0 1 110px; }
 .condition-operand>.field:not(:first-child),.condition-reference { flex:1 1 160px; }
+.condition-operand:has(select[id$="-unit"])>.field:nth-child(2) { flex:1 1 84px; }
+.condition-operand>.field:has(select[id$="-unit"]) { flex:0 0 72px; }
 .condition-reference { display:flex; align-items:end; gap:6px; min-width:0; }
 .condition-reference img { width:42px; height:34px; object-fit:contain; }
 .condition-reference .field { min-width:0; }
