@@ -623,7 +623,7 @@
   function rankingScreen(params){
     active=null;profile=null;
     if(!workerReady){content.innerHTML=UI.state({kind:'loading',message:t('loading')});return;}
-    if(!rankings)rankings=window.CharacterRankings.create({content,catalog,I18n:I,task,name,entityName,costumeName,groupName,searchIndex,date,stamp,fmt,esc,getDuration:UI.windowDays,setDuration:UI.windowDays,provenance:{catalog:manifest.files?.['catalog.json.gz']?.sha256,events:manifest.files?.['events.bin.gz']?.sha256,links:manifest.files?.['links.bin.gz']?.sha256}});
+    if(!rankings)rankings=window.CharacterRankings.create({content,catalog,I18n:I,task,name,entityName,costumeName,groupName,searchIndex,studentFilters:directoryFilters,date,stamp,fmt,esc,getDuration:UI.windowDays,setDuration:UI.windowDays,provenance:{catalog:manifest.files?.['catalog.json.gz']?.sha256,events:manifest.files?.['events.bin.gz']?.sha256,links:manifest.files?.['links.bin.gz']?.sha256}});
     const version=renderVersion,origin=sessionStorage.getItem('characters.returnURL')||sessionStorage.getItem('characters.originURL'),scroll=history.state?.scroll??(location.hash===origin?Number(sessionStorage.getItem('characters.rankingsScroll'))||0:0);
     Promise.resolve(rankings.open(params)).then(revealed=>{if(!revealed&&version===renderVersion&&readRoute().path==='/rankings')requestAnimationFrame(()=>window.scrollTo(0,scroll));});
   }

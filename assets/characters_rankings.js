@@ -1,4 +1,4 @@
-/* Shared rankings views. Filters select chart emphasis, never the ranking cohort. */
+/* Ranking display filters and chart emphasis never change the ranking cohort. */
 (function(root,factory){
   'use strict';
   const api=factory();
@@ -78,7 +78,8 @@
     const {catalog,I18n:I,task,name,entityName,costumeName,groupName,searchIndex,date,stamp,esc,fmt}=api;
     const content=api.content||document.getElementById('content'),UI=globalThis.CharacterUI,t=(key,p)=>I.t(key,p),tx=(key,p)=>esc(t(key,p));
     const entities=new Map(catalog.entities.map(e=>[e.id,e])),characters=new Map(catalog.characters.map(c=>[c.id,c]));
-    let state=null,response=null,rows=[],unranked=[],selected=new Set(),hovered=null,request=0,disposed=false,chart={start:0,count:0},cleanup=[],pngBusy=false,pngController=null,pngToken=0;
+    const filters=api.studentFilters,filterKeys=globalThis.CharacterFilters.keys,viewKey=key=>'view'+key[0].toUpperCase()+key.slice(1);
+    let state=null,response=null,allRows=[],allUnranked=[],rows=[],unranked=[],selected=new Set(),hovered=null,request=0,disposed=false,chart={start:0,count:0},cleanup=[],pngBusy=false,pngController=null,pngToken=0;
     const $=id=>content.querySelector('#'+id),percent=key=>['share','adultShare','effectivePresence','effectiveContribution','leaderShare'].includes(key);
     const metricText=(row,key=state.metric)=>key==='leaderTime'?globalThis.CharacterUI.duration(row?.metric?.raw??row?.metric?.value,I):row?.metric?.value!=null?fmt(row.metric.value,['total','peak','first'].includes(key)?0:key==='uniformity'?2:1,key==='mean'?1:0)+(key==='peakMultiplier'?t('units.multiplier'):percent(key)?'%':''):'—';
     const exclusionKey=key=>key==='peakMultiplier'?'metric.peakMultiplier.excluded':'rank.reason.'+(key==='mean'?'insufficient_mean_age':key==='uniformity'?'insufficient_uniformity_age':'insufficient_posts');
@@ -89,14 +90,19 @@
     const profileImage=id=>variant(id)?.profile||variant(id)?.portrait||character(id)?.profile||portrait(id);
     const rankText=row=>row.rank==null?'—':'#'+fmt(row.rank,0)+(row.comparison?'*':'');
     const href=id=>{const c=character(id);return '#/character/'+encodeURIComponent(c?.id||id)+(id!==c?.id?'?variant='+encodeURIComponent(id):'');};
+    const viewFilters=(s=state)=>Object.fromEntries([['npc',s.npc],...filterKeys.map(key=>[key,s[viewKey(key)]||''])]);
+    const viewMatches=(row,s=state)=>{const c=character(row.id);return !!c&&filters.matches(c,viewFilters(s),entities.get(row.id));};
+    const filterText=(s=state)=>filters.chips(viewFilters(s)).map(([,text])=>text).join(' · ');
+    function applyViewFilters(){rows=allRows.filter(row=>viewMatches(row));unranked=allUnranked.filter(row=>viewMatches(row));}
+    function updateViewFilters(value){for(const key of filterKeys)state[viewKey(key)]=value[key];cancelPNG();bindRange();persist();if(changeView())changeController().refilter(state);else {applyViewFilters();chart=clampView(0,rows.length,rows.length);persist();renderResults();}}
     let changes=null;
     function changeView(){return state.view==='changes';}
     function changeController(){return changes||(changes=globalThis.CharacterRankChanges.create({content,catalog,I,prefix:'rank',results:'results',onApply:patch=>{Object.assign(state,patch);refresh();},
       calculate:async s=>{const result=await task('rankings',{context:{from:stamp(s.from),to:stamp(s.to)+DAY,nDays:s.n,rating:s.metric==='adultShare'?'adult':s.rating},metric:s.metric,includeNPC:s.npc,comparisons:s.comparisons});return {rows:ranked(result.rows,result.baseIds,result.comparisonIds||[],s.metric,stamp(s.to)+DAY),all:result.rows};},
       identity:row=>({label:label(row.id),image:portrait(row.id),href:href(row.id)}),value:row=>metricText(row),reason:row=>(state.metric==='adultShare'&&row?.adultShare?.denominator<100?'insufficient_posts':row?.[state.metric]?.reason)||(row?.firstTimestamp==null?'not_observed':'unavailable'),
-      context:s=>s,provenance:api.provenance||{snapshot:catalog.scope},filename:s=>['students',s.metric,s.n+'d',s.rating,s.npc?'npc':'playable',s.comparisons?'seasonals':'base'].join('_'),title:s=>t('metric.'+s.metric),scope:s=>[t('rating.'+s.rating),t(s.npc?'npc.include':'section.playable'),t('units.days',{value:s.n})].join(' · '),note:s=>s.comparisons?t('rank.comparison_note'):'',
-      onReady:result=>{$('rank-csv').disabled=!result;$('rank-png-range').disabled=!result||!(result.rows.length||result.departed.length);$('rank-png').hidden=true;$('rank-png-range').hidden=false;},onBusy:busy=>{$('rank-png-range').disabled=busy;},onStatus:message=>{$('rank-status').textContent=message;}}));}
-    function defaults(){return {metric:'total',from:catalog.scope.start,to:catalog.scope.end,priorFrom:'',priorTo:'',n:globalThis.CharacterUI.windowDays(),rating:'all',npc:false,comparisons:false,view:'grid',q:'',school:'',club:'',selected:'',zoomStart:0,zoomCount:0};}
+      filter:(row,s)=>viewMatches(row,s),context:s=>s,provenance:api.provenance||{snapshot:catalog.scope},filename:s=>['students',s.metric,s.n+'d',s.rating,s.npc?'npc':'playable',s.comparisons?'seasonals':'base'].join('_'),title:s=>t('metric.'+s.metric),scope:s=>[t('rating.'+s.rating),t(s.npc?'npc.include':'section.playable'),t('units.days',{value:s.n}),filterText(s)].filter(Boolean).join(' · '),note:s=>s.comparisons?t('rank.comparison_note'):'',
+      onReady:result=>{$('rank-csv').disabled=!result||!(result.rows.length||result.departed.length);$('rank-png-range').disabled=$('rank-csv').disabled;$('rank-png').hidden=true;$('rank-png-range').hidden=false;},onBusy:busy=>{$('rank-png-range').disabled=busy;},onStatus:message=>{$('rank-status').textContent=message;}}));}
+    function defaults(){return {metric:'total',from:catalog.scope.start,to:catalog.scope.end,priorFrom:'',priorTo:'',n:globalThis.CharacterUI.windowDays(),rating:'all',npc:false,comparisons:false,view:'grid',q:'',school:'',club:'',selected:'',zoomStart:0,zoomCount:0,...Object.fromEntries(filterKeys.map(key=>[viewKey(key),'']))};}
     function persist(){
       if(!state||disposed)return;
       state.selected=[...selected].join(',');state.zoomStart=Math.round(chart.start*100)/100;state.zoomCount=Math.round(chart.count*100)/100;
@@ -130,7 +136,8 @@
         <label class="settings-choice"><input id="rank-comparisons" type="checkbox"${state.comparisons?' checked':''}>${tx('rank.comparisons')}</label></div></div>
         <p class="small rank-metric-definition">${tx('metric.'+state.metric+'.definition')}</p>
         ${['effectivePresence','effectiveContribution'].includes(state.metric)?`<p class="small">${tx('metric.'+state.metric+'.ranking_scope')}</p>`:''}
-        ${fixed?'':`<div class="rank-date-presets settings-presets"><label class="field">${tx('rank.date_presets')} <select id="rank-preset">${presetOptions()}</select></label><label class="field">${tx('rank.end_date_presets')} <select id="rank-end-preset">${presetOptions(true)}</select></label><button id="rank-all-dates">${globalThis.CharacterUI.action('rank.all_dates',tx('rank.all_dates'))}</button></div>`}</fieldset><div id="rank-changes-editor"></div>
+        ${fixed?'':`<div class="rank-date-presets settings-presets"><label class="field">${tx('rank.date_presets')} <select id="rank-preset">${presetOptions()}</select></label><label class="field">${tx('rank.end_date_presets')} <select id="rank-end-preset">${presetOptions(true)}</select></label><button id="rank-all-dates">${globalThis.CharacterUI.action('rank.all_dates',tx('rank.all_dates'))}</button></div>`}
+        <section class="rank-view-filters" aria-labelledby="rank-view-filter-title"><div class="rank-view-filter-heading"><h3 id="rank-view-filter-title">${tx('rank.display_filters')}</h3><p class="small">${tx('rank.display_filters.note')}</p></div><div class="settings-row filter-toolbar">${filters.controls('rank-view-',viewFilters())}<button id="rank-view-reset" type="button">${UI.action('filter.reset',tx('filter.reset'))}</button></div></section></fieldset><div id="rank-changes-editor"></div>
         <p class="ui-scope" id="rank-scope"></p><div class="rank-controls"><div class="rank-view-heading"><h2 class="rank-metric-heading">${tx('rank.metric_title',{metric:t('metric.'+state.metric)+(['peak','leaderTime','leaderShare','first','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(state.metric)?' ('+t('units.days',{value:state.n})+')':'')})}</h2><div class="rank-views" role="group" aria-label="${tx('rank.view')}">${['grid','tier','list','distribution','changes'].map(view=>`<button${view==='changes'&&fixed?' disabled title="'+tx('changes.fixed')+'"':''} data-rank-view="${view}" aria-pressed="${view===state.view}">${globalThis.CharacterUI.action('rank.view.'+view,tx('rank.view.'+view))}</button>`).join('')}</div></div>
         <div class="toolbar">${globalThis.CharacterUI.actionSelect(`<select id="rank-png-range" aria-label="${tx('actions.png')}" disabled>${globalThis.CharacterRankExport.options(I)}</select>`,'image')}<button id="rank-png" disabled>${globalThis.CharacterUI.action('actions.png',tx('actions.png'))}</button><button id="rank-csv" disabled>${globalThis.CharacterUI.action('rank.csv',tx('rank.csv'))}</button><button id="rank-share">${globalThis.CharacterUI.action('actions.share',tx('actions.share'))}</button><button id="rank-reset">${globalThis.CharacterUI.action('actions.reset',tx('actions.reset'))}</button></div></div>
         <p class="rank-result-note small" id="rank-result-note" aria-live="polite"></p>
@@ -145,8 +152,10 @@
       for(const id of ['rank-from','rank-to'])if(changeView())$(id).closest('.date-field').hidden=true;
       if(changeView())content.querySelector('.rank-date-presets')?.setAttribute('hidden','');
       for(const button of content.querySelectorAll('[data-rank-view]'))button.onclick=()=>{const was=changeView();state.view=button.dataset.rankView;if(!was&&changeView()&&(!state.priorFrom||!state.priorTo))Object.assign(state,globalThis.CharacterRankChanges.periods(catalog.scope));persist();if(was||changeView())refresh();else renderResults();};
+      const filterState=viewFilters();filters.bind(content,'rank-view-',filterState,()=>updateViewFilters(filterState));for(const key of filterKeys)state[viewKey(key)]=filterState[key];
+      $('rank-view-reset').onclick=()=>{const value=viewFilters();globalThis.CharacterFilters.clear(value);$('rank-view-search').value='';filters.sync(content,'rank-view-',value);Object.assign(filterState,value);updateViewFilters(value);};
       $('rank-csv').onclick=exportCSV;
-      $('rank-png').onclick=()=>exportRankingPNG();rangeControl?.dispose();rangeControl=globalThis.CharacterRankExport.bind($('rank-png-range'),{I,getMax:()=>Math.max(0,...(changeView()?changes?.getResult()?.rows||[]:rows).map(row=>row.rank)),onExport:range=>changeView()?changeController().png(range):exportRankingPNG(range)});
+      $('rank-png').onclick=()=>exportRankingPNG();bindRange();
       $('rank-share').onclick=async()=>{persist();if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(location.href);$('rank-status').textContent=t('copied');}catch(_){$('rank-status').textContent=t('rank.copy_failed');}}};
       $('rank-reset').onclick=()=>{state=defaults();selected.clear();chart={start:0,count:0};refresh();};
       if($('rank-all-dates'))$('rank-all-dates').onclick=()=>{state.from=catalog.scope.start;state.to=catalog.scope.end;refresh();};
@@ -155,14 +164,14 @@
     }
     function setDate(field,value){state[field]=value;if(field==='from'&&state.from>state.to)state.to=state.from;refresh();}
     async function refresh(){
-      const minHeight=$('rank-results')?.getBoundingClientRect().height||350,version=++request;changes?.cancel();cancelPNG();response=null;rows=[];unranked=[];hovered=null;clearHandlers();shell();CharacterUI.busy($('rank-results'),{message:t('loading.label'),minHeight});persist();
+      const minHeight=$('rank-results')?.getBoundingClientRect().height||350,version=++request;changes?.cancel();cancelPNG();response=null;allRows=[];allUnranked=[];rows=[];unranked=[];hovered=null;clearHandlers();shell();CharacterUI.busy($('rank-results'),{message:t('loading.label'),minHeight});persist();
       if(changeView()){await changeController().load(state);return;}
       try{
         const next=await task('rankings',{context:{from:stamp(state.from),to:stamp(state.to)+DAY,nDays:state.n,rating:state.metric==='adultShare'?'adult':state.rating},metric:state.metric,includeNPC:state.npc,comparisons:state.comparisons});
         if(disposed||version!==request)return;
         response=next;
-        rows=ranked(response.rows,response.baseIds,response.comparisonIds||[],state.metric,stamp(state.to)+DAY);
-        unranked=(state.metric==='peakMultiplier'?lowPeakRows:['mean','uniformity'].includes(state.metric)?lowAgeRows:lowAdultRows)(response.rows,response.baseIds,response.comparisonIds||[],state.metric,stamp(state.to)+DAY);
+        allRows=ranked(response.rows,response.baseIds,response.comparisonIds||[],state.metric,stamp(state.to)+DAY);
+        allUnranked=(state.metric==='peakMultiplier'?lowPeakRows:['mean','uniformity'].includes(state.metric)?lowAgeRows:lowAdultRows)(response.rows,response.baseIds,response.comparisonIds||[],state.metric,stamp(state.to)+DAY);applyViewFilters();
         chart=clampView(chart.start,chart.count||rows.length,rows.length);persist();renderResults();
       }catch(error){if(!disposed&&version===request){if(globalThis.CharacterUI)CharacterUI.failure($('rank-results'),{I,error,retry:refresh,id:'rank-retry'});else $('rank-status').textContent=t('error.calc');}}
     }
@@ -178,7 +187,7 @@
       const baseRows=rows.filter(row=>!row.comparison),compareRows=rows.filter(row=>row.comparison);
       $('rank-result-note').textContent=t('rank.result_count',{base:fmt(baseRows.length,0),comparisons:fmt(compareRows.length,0)});
       $('rank-status').textContent='';$('rank-csv').disabled=!rows.length;$('rank-scope').innerHTML=globalThis.CharacterUI?.scope(t('scope.selected'),[state.metric==='first'?t('first.period',{days:state.n}):state.from+' — '+state.to,t('rating.'+state.rating),...(['peak','leaderTime','leaderShare','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(state.metric)?[t('units.days',{value:state.n})]:[]),t(state.npc?'npc.include':'section.playable')])||'';
-      const ids=new Set(rows.map(row=>row.id)),excluded=response.rows.filter(row=>!ids.has(row.id)),groups=new Map();
+      const ids=new Set(allRows.map(row=>row.id)),excluded=response.rows.filter(row=>!ids.has(row.id)&&viewMatches(row)),groups=new Map();
       for(const row of excluded){const reason=state.metric==='peakMultiplier'?row.peakMultiplier?.reason||'unavailable':unranked.some(x=>x.id===row.id)?(state.metric==='mean'?'insufficient_mean_age':state.metric==='uniformity'?'insufficient_uniformity_age':'insufficient_posts'):row[state.metric]?.reason||(row.firstTimestamp==null?'not_observed':row.firstTimestamp>=stamp(state.to)+DAY?'not_yet_observed':'unavailable');groups.set(reason,(groups.get(reason)||0)+1);}
       $('rank-exclusions').hidden=!excluded.length;$('rank-exclusions-title').textContent=t('rank.exclusions',{count:fmt(excluded.length,0)});
       $('rank-exclusions-body').innerHTML=[...groups].map(([reason,count])=>`<p>${tx('rank.reason.'+reason)} · ${esc(fmt(count,0))}</p>`).join('');
@@ -186,7 +195,7 @@
       if(!rows.length)$('rank-results').innerHTML=globalThis.CharacterUI?.state({kind:'empty',message:t('empty.filtered'),detail:t('state.empty_help')})||'<p>'+tx('empty.filtered')+'</p>';
       else if(state.view==='grid')$('rank-results').innerHTML=`<div class="rank-grid rank-grid-top">${rows.filter(row=>row.rank<=10).map(row=>card(row,true)).join('')}</div><div class="rank-grid">${rows.filter(row=>row.rank>10).map(row=>card(row)).join('')}</div>`;
       else if(state.view==='list')$('rank-results').innerHTML=`<ol class="rank-list">${rows.map(row=>`<li style="--rank-tint:${row.rank<=10?.05+.15*(11-row.rank)/10:0};--rank-identity-size:${row.rank<=10?14+.5*(11-row.rank):14}px">${card(row)}</li>`).join('')}</ol>`;
-      else if(state.view==='tier')$('rank-results').innerHTML=`<div class="rank-tiers">${tierRows(rows,tierBounds(state.metric,rows)).map(tier=>`<section class="rank-tier"><h2>${esc(tierLabel(tier))}</h2><div class="rank-tier-cards">${tier.rows.map(row=>card(row)).join('')}</div></section>`).join('')}</div><p class="small">${tx('rank.tier_note')}</p>`;
+      else if(state.view==='tier')$('rank-results').innerHTML=`<div class="rank-tiers">${tierRows(rows,tierBounds(state.metric,allRows)).map(tier=>`<section class="rank-tier"><h2>${esc(tierLabel(tier))}</h2><div class="rank-tier-cards">${tier.rows.map(row=>card(row)).join('')}</div></section>`).join('')}</div><p class="small">${tx('rank.tier_note')}</p>`;
       else {drawChartShell();renderSelector();}
       if(state.view==='distribution'&&['mean','uniformity','peakMultiplier'].includes(state.metric)&&unranked.length){const note=document.createElement('p');note.className='small rank-unranked-note';note.textContent=t(exclusionKey(state.metric))+' · '+fmt(unranked.length,0);$('rank-selector').appendChild(note);}
       if(state.view!=='distribution'&&unranked.length)$('rank-results').innerHTML+=`<section class="rank-unranked"><h2>${tx(exclusionKey(state.metric))}</h2>${state.view==='tier'?`<div class="rank-tiers"><section class="rank-tier"><h2>—</h2><div class="rank-tier-cards">${unranked.map(row=>card(row)).join('')}</div></section></div>`:state.view==='list'?`<div class="rank-list">${unranked.map(row=>card(row)).join('')}</div>`:`<div class="rank-grid">${unranked.map(row=>card(row)).join('')}</div>`}</section>`;
@@ -200,15 +209,16 @@
       return tier.upper==null?t('rank.at_least',{value:number(tier.lower)+suffix}):t('rank.band',{lower:number(tier.lower)+suffix,upper:number(tier.upper)+suffix});
     }
     let rangeControl=null;
+    function bindRange(){rangeControl?.dispose();rangeControl=globalThis.CharacterRankExport.bind($('rank-png-range'),{I,getMax:()=>Math.max(0,...(changeView()?changes?.getResult()?.rows||[]:rows).map(row=>row.rank)),onExport:range=>changeView()?changeController().png(range):exportRankingPNG(range)});}
     function syncPNGButton(){const button=$('rank-png');if(button){button.hidden=false;button.disabled=pngBusy||!response||!(rows.length||state.view!=='distribution'&&unranked.length);button.hidden=['grid','list'].includes(state.view);const select=$('rank-png-range');if(select){select.hidden=!button.hidden;select.disabled=button.disabled;}button.innerHTML=globalThis.CharacterUI.action(pngBusy?'export.png_busy':'actions.png',tx(pngBusy?'export.png_busy':'actions.png'));}}
     function cancelPNG(){rangeControl?.dispose();rangeControl=null;++pngToken;pngController?.abort();pngController=null;pngBusy=false;}
     async function exportRankingPNG(range={mode:'all'}){
       if(disposed||pngBusy||!response||!(rows.length||state.view!=='distribution'&&unranked.length))return;
-      const snapshot={...state},key=snapshot.metric,groups=tierRows(rows,tierBounds(key,rows)),effectiveRating=key==='adultShare'?'adult':snapshot.rating;
+      const snapshot={...state},key=snapshot.metric,groups=tierRows(rows,tierBounds(key,allRows)),effectiveRating=key==='adultShare'?'adult':snapshot.rating;
       const tiers=groups.map(tier=>({label:tierLabel(tier),rows:tier.rows.map(row=>({rank:rankText(row),label:label(row.id),value:metricText(row,key),portrait:portrait(row.id),comparison:row.comparison}))}));
       if(unranked.length)tiers.push({label:t(exclusionKey(key)),rows:unranked.map(row=>({rank:'—',label:label(row.id),value:'—',portrait:portrait(row.id),comparison:row.comparison}))});
       const scope=key==='first'?t('first.period',{days:snapshot.n}):snapshot.from+' ~ '+snapshot.to+' · UTC+9';
-      const subtitle=[scope,...(['peak','leaderTime','leaderShare','first','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(key)?[t('n.label')+': '+snapshot.n]:[]),t('rating.'+effectiveRating),t(snapshot.npc?'npc.include':'section.playable')].join(' · ');
+      const subtitle=[scope,...(['peak','leaderTime','leaderShare','first','share','peakMultiplier','effectivePresence','effectiveContribution'].includes(key)?[t('n.label')+': '+snapshot.n]:[]),t('rating.'+effectiveRating),t(snapshot.npc?'npc.include':'section.playable'),filterText(snapshot)].filter(Boolean).join(' · ');
       const filename=['pixiv-'+snapshot.view,key,key==='first'?'first-publication':snapshot.from+'_'+snapshot.to,snapshot.n+'d',effectiveRating,snapshot.npc?'with-npc':'playable',snapshot.comparisons?'with-comparisons':'base',I.language].join('_')+'.png';
       const displayRow=row=>({rank:rankText(row),rankNumber:row.rank,label:label(row.id),value:row.rank==null?'—':metricText(row,key),image:snapshot.view==='grid'&&row.rank!=null&&row.rank<=10?profileImage(row.id):portrait(row.id),large:snapshot.view==='grid'&&row.rank!=null&&row.rank<=10,comparison:row.comparison}),title=t('rank.metric_title',{metric:t('metric.'+key)})+' · '+t('rank.view.'+snapshot.view),note=snapshot.comparisons?t('rank.comparison_note'):'';
       const selectedRows=globalThis.CharacterRankExport.select(rows,range),selectedUnranked=range.mode==='all'?unranked:[];
@@ -245,7 +255,7 @@
     function drawBars(imageOptions=null){
       const svg=$('rank-chart');if(!svg)return;
       const annotated=imageOptions&&rows.some(row=>selected.has(row.id)),view=imageOptions?{start:0,count:rows.length}:chart;
-      const {w,h,left,right,top,bottom}=imageOptions?{w:imageOptions.width,h:imageOptions.height,left:state.metric==='leaderTime'?108:58,right:imageOptions.width-16,top:annotated?76:22,bottom:imageOptions.height-46}:chartGeometry(),max=Math.max(...rows.map(row=>row.value),1),integer=['total','peak','first'].includes(state.metric),scale=integer?countScale(max*1.06):null,ymax=scale?.top||max*1.06,x=i=>left+(i-view.start)/view.count*(right-left),y=value=>bottom-value/ymax*(bottom-top),bar=(right-left)/view.count,baseCount=rows.filter(row=>!row.comparison).length;
+      const {w,h,left,right,top,bottom}=imageOptions?{w:imageOptions.width,h:imageOptions.height,left:state.metric==='leaderTime'?108:58,right:imageOptions.width-16,top:annotated?76:22,bottom:imageOptions.height-46}:chartGeometry(),max=Math.max(...rows.map(row=>row.value),1),integer=['total','peak','first'].includes(state.metric),scale=integer?countScale(max*1.06):null,ymax=scale?.top||max*1.06,x=i=>left+(i-view.start)/view.count*(right-left),y=value=>bottom-value/ymax*(bottom-top),bar=(right-left)/view.count,baseCount=allRows.filter(row=>!row.comparison).length;
       if(!imageOptions)svg.setAttribute('viewBox',`0 0 ${w} ${h}`);let source=`<defs><clipPath id="rank-clip"><rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}"/></clipPath></defs>`;
       for(const value of scale?.values||[0,ymax/4,ymax/2,ymax*3/4,ymax])source+=`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" stroke="#ddd" stroke-dasharray="3 3"/><text x="${left-8}" y="${y(value)+4}" text-anchor="end" font-size="13">${esc(state.metric==='leaderTime'?globalThis.CharacterUI.duration(value,I):fmt(value,integer?0:state.metric==='uniformity'?2:1,state.metric==='mean'?1:0))}${percent(state.metric)?'%':''}</text>`;
       source+=`<g clip-path="url(#rank-clip)">`;
@@ -306,7 +316,8 @@
       if(changeView()){changeController().csv();return;}
       if(!response||!rows.length)return;
       const headings=['rank.csv.rank','rank.csv.name','rank.csv.type','rank.csv.metric','rank.csv.value','rank.csv.raw','range.from','range.to','rating.label','n.label','rank.csv.window_start','rank.csv.window_end','metric.effectivePresence.evaluated','metric.effectivePresence.included'].map(key=>t(key)).concat('metric_unit'),cell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
-      const output=[headings,...rows.map(row=>[rankText(row),label(row.id),t(row.comparison?'rank.comparison':'rank.base'),t('metric.'+state.metric),row.metric.value,row.value,state.metric==='first'?'':state.from,state.metric==='first'?'':state.to,state.metric==='adultShare'?'adult':state.rating,state.n,row.metric.start==null?'':new Date(row.metric.start*1000).toISOString(),row.metric.end==null?'':new Date(row.metric.end*1000).toISOString(),['effectivePresence','effectiveContribution'].includes(state.metric)?row.metric.days:null,['effectivePresence','effectiveContribution'].includes(state.metric)?row.metric.insideDays:null,row.metric.unit||''])].map(record=>record.map(cell).join(',')).join('\r\n');
+      headings.push(t('rank.display_filters'));
+      const output=[headings,...rows.map(row=>[rankText(row),label(row.id),t(row.comparison?'rank.comparison':'rank.base'),t('metric.'+state.metric),row.metric.value,row.value,state.metric==='first'?'':state.from,state.metric==='first'?'':state.to,state.metric==='adultShare'?'adult':state.rating,state.n,row.metric.start==null?'':new Date(row.metric.start*1000).toISOString(),row.metric.end==null?'':new Date(row.metric.end*1000).toISOString(),['effectivePresence','effectiveContribution'].includes(state.metric)?row.metric.days:null,['effectivePresence','effectiveContribution'].includes(state.metric)?row.metric.insideDays:null,row.metric.unit||'',JSON.stringify(viewFilters())])].map(record=>record.map(cell).join(',')).join('\r\n');
       const blob=new Blob(['\uFEFF'+output],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=['pixiv-rankings',state.metric,state.metric==='first'?'first-publication':state.from+'_'+state.to,state.n+'d',state.metric==='adultShare'?'adult':state.rating,state.npc?'with-npc':'playable',state.comparisons?'with-comparisons':'base'].join('_')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     let arrivalCard=null,arrivalFrame=null,arrivalEnd=null;
@@ -332,7 +343,7 @@
     return {
       async open(params){disposed=false;state=read(params);selected=new Set(state.selected.split(',').filter(id=>entities.has(id)));chart={start:Number.isFinite(state.zoomStart)?state.zoomStart:0,count:Number.isFinite(state.zoomCount)?state.zoomCount:0};const highlight=params instanceof URLSearchParams?params.get('highlight'):params?.highlight,version=request+1;await refresh();return !disposed&&version===request&&!!response&&!!highlight?revealArrival(highlight):false;},
       resize(){if(state?.view==='distribution'&&response)drawBars();},
-      dispose(){disposed=true;++request;changes?.dispose();cancelPNG();clearHandlers();response=null;rows=[];unranked=[];hovered=null;globalThis.CharacterDates?.close();},
+      dispose(){disposed=true;++request;changes?.dispose();cancelPNG();clearHandlers();response=null;allRows=[];allUnranked=[];rows=[];unranked=[];hovered=null;globalThis.CharacterDates?.close();},
       getState(){return {...state,selected:[...selected]};},
       getRows(){return rows.map(row=>({...row}));}
     };

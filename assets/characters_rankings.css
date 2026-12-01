@@ -109,3 +109,7 @@
 .analysis-workspace .rank-list .affiliation-card .rank-value { grid-column:3; grid-row:1; }
 .analysis-workspace .affiliation-school-grid { grid-auto-rows:1fr; }
 .analysis-workspace .affiliation-school-grid .affiliation-card { align-self:stretch; height:100%; box-sizing:border-box; }
+.analysis-workspace .rank-view-filters { border-top:1px solid var(--ui-border); margin-top:16px; padding-top:16px; }
+.analysis-workspace .rank-view-filter-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-bottom:12px; }
+.analysis-workspace .rank-view-filter-heading h3 { margin:0; font-size:14px; font-weight:600; }
+.analysis-workspace .rank-view-filter-heading p { margin:0; }
